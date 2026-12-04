@@ -33,7 +33,6 @@ for d in (ROOT_DIR, SOLO_DIR):
     if d not in sys.path:
         sys.path.insert(0, d)
 
-from urllib.parse import parse_qs, urlencode
 from flask import Flask, jsonify, request
 
 from core import (
@@ -56,48 +55,20 @@ from core import (
 from core.modules import INSTANT_MODULE_KEYS
 from core.questions import ForecastQuestion
 
-API_SUBPATHS = ("health", "modules", "question", "score", "resolve", "stats", "team")
 
 
 class VercelPathMiddleware:
-    """Normalize WSGI PATH_INFO across Vercel serverless rewrites and local dev."""
+    """Restore the original request path after Vercel rewrites everything to /solo/api/index."""
 
     def __init__(self, wsgi_app):
         self.wsgi_app = wsgi_app
 
     def __call__(self, environ, start_response):
-        path = environ.get("PATH_INFO", "") or "/"
-        qs = environ.get("QUERY_STRING", "") or ""
-
-        # 1. Explicit __path query param from vercel.json rewrite: /api/index?__path=$1
-        if "__path=" in qs and path in ("/", "/index", "/index.py", "/api", "/api/", "/api/index", "/api/index.py"):
-            parsed = parse_qs(qs, keep_blank_values=True)
-            sub_list = parsed.pop("__path", None)
-            if sub_list and sub_list[0]:
-                sub = sub_list[0].lstrip("/")
-                path = f"/api/{sub}" if not sub.startswith("api/") else f"/{sub}"
-                environ["PATH_INFO"] = path
-                environ["QUERY_STRING"] = urlencode(parsed, doseq=True)
-
-        # 2. Fallback: check raw request URI if Vercel rewrote PATH_INFO to /api/index(.py)
-        elif path in ("/api/index", "/api/index.py", "/index.py"):
-            raw_uri = (
-                environ.get("HTTP_X_VERCEL_ORIGINAL_PATH")
-                or environ.get("REQUEST_URI")
-                or environ.get("RAW_URI")
-                or ""
-            )
-            raw_path = raw_uri.split("?", 1)[0]
-            if raw_path.startswith("/api/") and raw_path not in ("/api/index", "/api/index.py"):
-                environ["PATH_INFO"] = raw_path
-
-        # 3. Prefix stripped (e.g. /question or /team/score-round)
-        else:
-            trimmed = path.lstrip("/")
-            first_seg = trimmed.split("/", 1)[0]
-            if first_seg in API_SUBPATHS:
-                environ["PATH_INFO"] = f"/api/{trimmed}"
-
+        # Vercel sets this header to the original URL before rewriting
+        original = environ.get("HTTP_X_VERCEL_ORIGINAL_PATH", "")
+        if original:
+            path = original.split("?", 1)[0]
+            environ["PATH_INFO"] = path
         return self.wsgi_app(environ, start_response)
 
 
