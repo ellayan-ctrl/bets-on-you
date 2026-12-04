@@ -64,11 +64,20 @@ class VercelPathMiddleware:
         self.wsgi_app = wsgi_app
 
     def __call__(self, environ, start_response):
-        # Vercel sets this header to the original URL before rewriting
-        original = environ.get("HTTP_X_VERCEL_ORIGINAL_PATH", "")
-        if original:
-            path = original.split("?", 1)[0]
-            environ["PATH_INFO"] = path
+        # Vercel rewrites /api/:path* → /solo/api/index?path=...
+        qs = environ.get("QUERY_STRING", "")
+        if "path=" in qs:
+            from urllib.parse import parse_qs
+            parsed = parse_qs(qs, keep_blank_values=True)
+            path_parts = parsed.get("path", [])
+            if path_parts:
+                # Reconstruct /api/path
+                subpath = "/".join(path_parts)
+                environ["PATH_INFO"] = f"/api/{subpath}"
+                # Remove 'path' from query string so Flask doesn't see it
+                parsed.pop("path", None)
+                from urllib.parse import urlencode
+                environ["QUERY_STRING"] = urlencode(parsed, doseq=True)
         return self.wsgi_app(environ, start_response)
 
 
@@ -95,14 +104,9 @@ def read_confidence(payload: dict, lo: float = 0.10, hi: float = 0.99):
     return p, None
 
 
-@app.route("/", defaults={"path": ""})
-@app.route("/<path:path>")
-def debug_all(path):
-    env_keys = ["PATH_INFO", "REQUEST_URI", "RAW_URI", "QUERY_STRING",
-                "HTTP_X_VERCEL_ORIGINAL_PATH", "HTTP_X_NOW_ROUTE_MATCHES",
-                "HTTP_X_FORWARDED_URI", "SERVER_NAME", "SCRIPT_NAME"]
-    debug = {k: request.environ.get(k, "NOT_SET") for k in env_keys}
-    return jsonify({"ok": True, "path": path, "env": debug})
+@app.get("/")
+def index():
+    return jsonify({"ok": True, "app": "bet-on-you-solo"})
 
 
 @app.get("/api/health")
