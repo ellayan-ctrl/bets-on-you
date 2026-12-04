@@ -22,9 +22,16 @@ import os
 import sys
 import time
 
+# api/index.py lives at solo/api/index.py
+# ROOT_DIR = solo/ whether Vercel runs from repo root or from solo/
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if ROOT_DIR not in sys.path:
-    sys.path.insert(0, ROOT_DIR)
+# When deployed from repo root, __file__ = solo/api/index.py so ROOT_DIR = solo/ ✓
+# But if Vercel resolves to repo root, solo/core/ won't be on the path — add it explicitly
+SOLO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+SOLO_DIR = os.path.normpath(SOLO_DIR)
+for d in (ROOT_DIR, SOLO_DIR):
+    if d not in sys.path:
+        sys.path.insert(0, d)
 
 from urllib.parse import parse_qs, urlencode
 from flask import Flask, jsonify, request, send_from_directory
@@ -49,7 +56,7 @@ from core import (
 from core.modules import INSTANT_MODULE_KEYS
 from core.questions import ForecastQuestion
 
-PUBLIC_DIR = os.path.join(ROOT_DIR, "public")
+PUBLIC_DIR = os.path.join(SOLO_DIR, "public")
 API_SUBPATHS = ("health", "modules", "question", "score", "resolve", "stats", "team")
 
 

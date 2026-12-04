@@ -1,0 +1,2 @@
+[tool.vercel]
+entrypoint = "solo.api.index:app"

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "solo/api/index.py": {
+      "includeFiles": "solo/core/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/solo/api/index?__path=$1"
+    }
+  ]
+}
