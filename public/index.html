@@ -600,6 +600,26 @@
   </main>
 
   <!-- HOW SCORING WORKS MODAL -->
+  <!-- Tutorial/Walkthrough Overlay -->
+  <div class="wt-overlay hidden" id="wtOverlay" role="dialog" aria-modal="true" aria-label="How to play">
+    <div class="wt-card">
+      <div class="wt-dots" id="wtDots" aria-hidden="true"></div>
+      <div class="wt-stage" id="wtStage" aria-hidden="true"></div>
+      <div class="wt-text">
+        <h2 class="wt-title" id="wtTitle"></h2>
+        <p class="wt-body" id="wtBody"></p>
+        <div class="wt-demo hidden" id="wtDemo"></div>
+      </div>
+      <div class="wt-footer">
+        <button type="button" class="ghost-btn wt-skip" id="wtSkipBtn">Skip tutorial</button>
+        <div class="wt-nav">
+          <button type="button" class="btn btn-outline btn-sm" id="wtBackBtn">← Back</button>
+          <button type="button" class="btn btn-ink" id="wtNextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
     <div class="modal-sheet">
       <div class="row-between">
@@ -609,27 +629,37 @@
         </button>
       </div>
       <p class="modal-p">
-        First pick an answer, then bet how sure you are from <strong>50%</strong> (pure guess) to <strong>99%</strong> (certain).
+        Pick an answer, then bet how sure you are from <strong>10%</strong> (nearly certain you're wrong) to <strong>99%</strong> (nearly certain you're right).
         Each round is scored by the <strong>Brier score</strong>:
       </p>
       <div class="formula-box mono">Brier = (confidence &minus; outcome)&sup2; &nbsp;&middot;&nbsp; lower is better</div>
       <div class="modal-examples">
         <div class="modal-ex">
-          <span class="mono"><strong>90%</strong> &amp; right &rarr; <strong>0.01</strong></span>
+          <span class="mono"><strong>90%</strong> &amp; right &rarr; <strong>0.010</strong></span>
           <span>Strong score for confident knowledge</span>
         </div>
         <div class="modal-ex">
-          <span class="mono"><strong>50%</strong> either way &rarr; <strong>0.25</strong></span>
-          <span>Safe hedge when guessing</span>
+          <span class="mono"><strong>50%</strong> either way &rarr; <strong>0.250</strong></span>
+          <span>Coin-flip baseline</span>
         </div>
         <div class="modal-ex">
-          <span class="mono"><strong>90%</strong> &amp; wrong &rarr; <strong>0.81</strong></span>
+          <span class="mono"><strong>90%</strong> &amp; wrong &rarr; <strong>0.810</strong></span>
           <span>Heavy penalty for overconfidence</span>
+        </div>
+        <div class="modal-ex">
+          <span class="mono"><strong>10%</strong> &amp; right &rarr; <strong>0.810</strong></span>
+          <span>Same penalty for being right while claiming you'd be wrong</span>
         </div>
       </div>
       <p class="modal-foot">
-        Because Brier scoring is mathematically proper, the best strategy is always to state your honest odds.
+        Because Brier scoring is proper, the best strategy is always to state your honest probability — not to hedge.
       </p>
+      <div style="margin-top:1rem;text-align:center">
+        <button type="button" class="btn btn-outline btn-sm" id="replayTutorialBtn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"/><path d="M3 3v5h5"/></svg>
+          Replay walkthrough
+        </button>
+      </div>
     </div>
   </div>
 
