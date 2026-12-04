@@ -31,7 +31,7 @@ directory holding that app's steering, specs, and hooks.
 | **Kiro spec** | `calibration-web-and-vercel` | `serverless-team-mode` |
 | **Unique feature** | Interactive calibration curve, forecasts | HMAC tokens, deterministic decks |
 | **Shared core** | `core/engine.py`, `core/questions.py`, `core/modules/` | same |
-
+ 
 ---
 
 ## Quick Start
