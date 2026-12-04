@@ -25,6 +25,10 @@
   };
 
   const BINS = [
+    { lo: 0.10, hi: 0.20, label: '10–19%' },
+    { lo: 0.20, hi: 0.30, label: '20–29%' },
+    { lo: 0.30, hi: 0.40, label: '30–39%' },
+    { lo: 0.40, hi: 0.50, label: '40–49%' },
     { lo: 0.50, hi: 0.60, label: '50–59%' },
     { lo: 0.60, hi: 0.70, label: '60–69%' },
     { lo: 0.70, hi: 0.80, label: '70–79%' },
@@ -43,7 +47,7 @@
       seenQids: [],
       question: null,
       selectedAnswer: null,
-      confidence: 75,
+      confidence: 65,
       resolved: false,
       loading: false,
     },
@@ -59,7 +63,7 @@
       question: null,
       turnIndex: 0,
       selectedAnswer: null,
-      confidence: 75,
+      confidence: 65,
       submissions: [],
       standings: {},
       crowdRounds: [],
@@ -74,7 +78,7 @@
       deck: [],
       activeIndex: 0,
       selectedAnswer: null,
-      confidence: 75,
+      confidence: 65,
       collectedAnswers: [],
       playerName: localStorage.getItem(STORAGE_KEYS.PLAYER_NAME) || '',
     },
@@ -366,6 +370,110 @@
     setTimeout(() => input.focus(), 30);
   }
 
+  // -------------------- Confidence Ghost Mascot --------------------
+  // A little ghost that lives on the slider and reacts to your bet level.
+  // Mood tiers: scared (10-29%), unsure (30-49%), chill (50-69%),
+  //             focused (70-84%), sweating (85-99%)
+
+  function ghostSVG(pct) {
+    // Position ghost along the track: 0% = left, 100% = right
+    const t = (pct - 10) / 89; // normalised 0→1 over [10, 99]
+    const leftPct = (t * 100).toFixed(1);
+
+    let mood, bodyColor, eyeL, eyeR, mouth, extras = '';
+
+    if (pct <= 29) {
+      // Scared — pale, wide eyes, wavy bottom, shaking
+      mood = 'scared';
+      bodyColor = '#C8D8F0';
+      eyeL = `<ellipse cx="10" cy="13" rx="3" ry="3.5" fill="#18181B"/>
+               <circle cx="11" cy="12" r="1" fill="white"/>`;
+      eyeR = `<ellipse cx="22" cy="13" rx="3" ry="3.5" fill="#18181B"/>
+               <circle cx="23" cy="12" r="1" fill="white"/>`;
+      mouth = `<path d="M12 20 Q16 18 20 20" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+      extras = `<animateTransform attributeName="transform" type="translate" values="0,0;-1,0;1,0;0,0" dur="0.25s" repeatCount="indefinite"/>`;
+    } else if (pct <= 49) {
+      // Unsure — slightly blue, tilted eyes, flat mouth
+      mood = 'unsure';
+      bodyColor = '#D6E8D0';
+      eyeL = `<ellipse cx="10" cy="13" rx="2.5" ry="2" fill="#18181B"/>
+               <circle cx="10.8" cy="12.3" r="0.8" fill="white"/>`;
+      eyeR = `<ellipse cx="22" cy="13" rx="2.5" ry="2" fill="#18181B"/>
+               <circle cx="22.8" cy="12.3" r="0.8" fill="white"/>`;
+      mouth = `<path d="M12 19.5 Q16 20.5 20 19.5" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    } else if (pct <= 69) {
+      // Chill — warm cream, happy half-smile
+      mood = 'chill';
+      bodyColor = '#F5F0E8';
+      eyeL = `<ellipse cx="10" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
+               <circle cx="10.8" cy="12.3" r="0.9" fill="white"/>`;
+      eyeR = `<ellipse cx="22" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
+               <circle cx="22.8" cy="12.3" r="0.9" fill="white"/>`;
+      mouth = `<path d="M12 19 Q16 22 20 19" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    } else if (pct <= 84) {
+      // Focused — green tint, determined brow lines, firm mouth
+      mood = 'focused';
+      bodyColor = '#D4EDD4';
+      eyeL = `<ellipse cx="10" cy="13.5" rx="2.5" ry="2" fill="#18181B"/>
+               <circle cx="10.8" cy="12.8" r="0.9" fill="white"/>
+               <path d="M7.5 10.5 Q10 11.5 12.5 10.5" stroke="#18181B" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+      eyeR = `<ellipse cx="22" cy="13.5" rx="2.5" ry="2" fill="#18181B"/>
+               <circle cx="22.8" cy="12.8" r="0.9" fill="white"/>
+               <path d="M19.5 10.5 Q22 11.5 24.5 10.5" stroke="#18181B" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+      mouth = `<path d="M13 20 Q16 21.5 19 20" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    } else {
+      // Sweating — amber/red tint, wide panicked eyes, sweat drop, overconfidence wiggle
+      mood = 'sweating';
+      bodyColor = '#FDDCB5';
+      eyeL = `<ellipse cx="10" cy="12.5" rx="3" ry="3.2" fill="#18181B"/>
+               <circle cx="11" cy="11.5" r="1.1" fill="white"/>`;
+      eyeR = `<ellipse cx="22" cy="12.5" rx="3" ry="3.2" fill="#18181B"/>
+               <circle cx="23" cy="11.5" r="1.1" fill="white"/>`;
+      mouth = `<path d="M12 20.5 Q16 17.5 20 20.5" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+      // Sweat drops
+      extras = `
+        <ellipse cx="26" cy="11" rx="1.5" ry="2" fill="#7DD3FC" opacity="0.85"/>
+        <ellipse cx="28" cy="15" rx="1.2" ry="1.6" fill="#7DD3FC" opacity="0.65"/>
+        <animateTransform attributeName="transform" type="rotate"
+          values="0 16 18; 2 16 18; -2 16 18; 1 16 18; 0 16 18"
+          dur="0.4s" repeatCount="indefinite"/>
+      `;
+    }
+
+    // Ghost body path: rounded head + wavy skirt hem
+    const bodyPath = pct <= 29
+      ? 'M4 18 Q4 4 16 4 Q28 4 28 18 Q28 24 25 22 Q22 24 20 22 Q18 24 16 22 Q14 24 12 22 Q10 24 7 22 Q4 24 4 18Z'
+      : 'M4 18 Q4 4 16 4 Q28 4 28 18 Q28 23 25 21.5 Q22 23 20 21.5 Q18 23 16 21.5 Q14 23 12 21.5 Q10 23 7 21.5 Q4 23 4 18Z';
+
+    return `
+      <div class="conf-ghost conf-ghost--${mood}" style="left:calc(${leftPct}% - 18px)" role="img" aria-label="Confidence mascot: ${mood}">
+        <svg width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g>
+            ${extras}
+            <path d="${bodyPath}" fill="${bodyColor}" stroke="var(--border-strong)" stroke-width="1.2"/>
+            ${eyeL}
+            ${eyeR}
+            ${mouth}
+          </g>
+        </svg>
+      </div>`;
+  }
+
+  function updateConfidenceGhost(wrapperId, pct) {
+    const wrap = document.getElementById(wrapperId);
+    if (!wrap) return;
+    wrap.innerHTML = ghostSVG(pct);
+  }
+
+  function triggerOverconfidenceAnimation(wrapperId) {
+    const wrap = document.getElementById(wrapperId);
+    if (!wrap) return;
+    const ghost = wrap.querySelector('.conf-ghost');
+    if (!ghost) return;
+    ghost.classList.add('conf-ghost--bonk');
+    ghost.addEventListener('animationend', () => ghost.classList.remove('conf-ghost--bonk'), { once: true });
+  }
+
   // -------------------- SOLO PLAY --------------------
   function initSoloMode() {
     document.querySelectorAll('.topic-pill').forEach((pill) => {
@@ -388,7 +496,7 @@
     document.getElementById('soloSubmitBtn').addEventListener('click', submitSoloBet);
     document.getElementById('soloNextBtn').addEventListener('click', () => loadSoloQuestion());
 
-    setSoloConfidence(75);
+    setSoloConfidence(65);
     loadSoloQuestion();
   }
 
@@ -400,8 +508,9 @@
       b.classList.toggle('active', Number(b.dataset.conf) === pct);
     });
     const p = pct / 100;
-    document.getElementById('soloPreviewRight').textContent = brierScore(p, true).toFixed(2);
-    document.getElementById('soloPreviewWrong').textContent = brierScore(p, false).toFixed(2);
+    document.getElementById('soloPreviewRight').textContent = brierScore(p, true).toFixed(3);
+    document.getElementById('soloPreviewWrong').textContent = brierScore(p, false).toFixed(3);
+    updateConfidenceGhost('soloGhostWrap', pct);
   }
 
   async function loadSoloQuestion() {
@@ -545,6 +654,11 @@
       document.getElementById('soloRoundBrier').textContent = scored.brier.toFixed(3);
       document.getElementById('soloRefAnswer').textContent = scored.reference_answer;
       document.getElementById('soloExplanation').textContent = scored.explanation || '';
+
+      // Trigger overconfidence animation if you bet ≥85% and got it wrong
+      if (!scored.correct && state.solo.confidence >= 85) {
+        triggerOverconfidenceAnimation('soloGhostWrap');
+      }
     } catch (err) {
       showToast(err.message);
       document.getElementById('soloSubmitBtn').disabled = false;
@@ -618,6 +732,8 @@
     document.getElementById('huddleLockBtn').addEventListener('click', lockHuddleTurn);
     document.getElementById('huddleNextRoundBtn').addEventListener('click', advanceHuddleRound);
 
+    setHuddleConfidence(65);
+
     initRemoteChallenge();
   }
 
@@ -651,6 +767,7 @@
     document.querySelectorAll('#huddlePresetRow .step-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.conf) === pct);
     });
+    updateConfidenceGhost('huddleGhostWrap', pct);
   }
 
   async function startHuddleMatch() {
@@ -722,7 +839,7 @@
     const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
 
     state.huddle.selectedAnswer = null;
-    setHuddleConfidence(75);
+    setHuddleConfidence(65);
     const lockBtn = document.getElementById('huddleLockBtn');
     lockBtn.disabled = true;
     lockBtn.textContent =
@@ -1119,13 +1236,14 @@
     document.querySelectorAll('#challengePresetRow .step-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.conf) === pct);
     });
+    updateConfidenceGhost('challengeGhostWrap', pct);
   }
 
   function renderChallengeQuestion() {
     const idx = state.challenge.activeIndex;
     const q = state.challenge.deck[idx];
     state.challenge.selectedAnswer = null;
-    setChallengeConfidence(75);
+    setChallengeConfidence(65);
 
     document.getElementById('challengeActiveMeta').textContent =
       `${state.challenge.code} · ${idx + 1}/${state.challenge.deck.length}`;
@@ -1351,7 +1469,7 @@
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const xOf = (p) => padL + ((p - 0.5) / 0.5) * plotW;
+    const xOf = (p) => padL + ((p - 0.1) / 0.9) * plotW;
     const yOf = (hit) => padT + (1 - hit) * plotH;
 
     let grid = '';
@@ -1363,7 +1481,7 @@
       `;
     });
 
-    [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach((xVal) => {
+    [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach((xVal) => {
       const x = xOf(xVal);
       grid += `
         <line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="var(--border)" stroke-width="1" />
@@ -1372,7 +1490,7 @@
     });
 
     const diagonal = `
-      <line x1="${xOf(0.5)}" y1="${yOf(0.5)}" x2="${xOf(1.0)}" y2="${yOf(1.0)}"
+      <line x1="${xOf(0.1)}" y1="${yOf(0.1)}" x2="${xOf(1.0)}" y2="${yOf(1.0)}"
             stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4" />
     `;
 
@@ -1381,7 +1499,7 @@
     let points = '';
 
     populated.forEach((row, idx) => {
-      const cx = xOf(Math.max(0.5, Math.min(1.0, row.stated)));
+      const cx = xOf(Math.max(0.1, Math.min(1.0, row.stated)));
       const cy = yOf(row.actual);
       pathD += `${idx === 0 ? 'M' : 'L'} ${cx.toFixed(1)} ${cy.toFixed(1)} `;
       points += `

@@ -131,21 +131,24 @@
             <span class="bet-value mono" id="soloConfReadout">75%</span>
           </div>
 
-          <input type="range" id="soloConfSlider" class="slider" min="50" max="99" step="1" value="75" />
+          <input type="range" id="soloConfSlider" class="slider" min="10" max="99" step="1" value="65" />
 
           <div class="quick-steps" aria-label="Confidence presets">
+            <button type="button" class="step-btn mono" data-conf="10">10%</button>
+            <button type="button" class="step-btn mono" data-conf="30">30%</button>
             <button type="button" class="step-btn mono" data-conf="50">50%</button>
-            <button type="button" class="step-btn mono" data-conf="65">65%</button>
-            <button type="button" class="step-btn mono active" data-conf="75">75%</button>
-            <button type="button" class="step-btn mono" data-conf="85">85%</button>
+            <button type="button" class="step-btn mono active" data-conf="65">65%</button>
+            <button type="button" class="step-btn mono" data-conf="80">80%</button>
             <button type="button" class="step-btn mono" data-conf="95">95%</button>
           </div>
 
+          <div id="soloGhostWrap" class="conf-ghost-track" aria-hidden="true"></div>
+
           <div class="bet-footer">
             <div class="payoff-note mono">
-              If right: <strong id="soloPreviewRight">0.06</strong> &middot;
-              If wrong: <strong id="soloPreviewWrong">0.56</strong>
-              <span class="muted-inline">(50% = 0.25)</span>
+              If right: <strong id="soloPreviewRight">0.12</strong> &middot;
+              If wrong: <strong id="soloPreviewWrong">0.42</strong>
+              <span class="muted-inline">(pure guess ~0.50)</span>
             </div>
             <button type="button" class="btn btn-ink" id="soloSubmitBtn" disabled>
               <span id="soloSubmitLabel">Lock in bet</span>
@@ -307,14 +310,16 @@
                   <label class="bet-title" for="huddleConfSlider" id="huddleDomainPrompt">Confidence</label>
                   <span class="bet-value mono" id="huddleConfReadout">75%</span>
                 </div>
-                <input type="range" id="huddleConfSlider" class="slider" min="50" max="99" step="1" value="75" />
+                <input type="range" id="huddleConfSlider" class="slider" min="10" max="99" step="1" value="65" />
                 <div class="quick-steps" id="huddlePresetRow">
+                  <button type="button" class="step-btn mono" data-conf="10">10%</button>
+                  <button type="button" class="step-btn mono" data-conf="30">30%</button>
                   <button type="button" class="step-btn mono" data-conf="50">50%</button>
-                  <button type="button" class="step-btn mono" data-conf="65">65%</button>
-                  <button type="button" class="step-btn mono active" data-conf="75">75%</button>
-                  <button type="button" class="step-btn mono" data-conf="85">85%</button>
+                  <button type="button" class="step-btn mono active" data-conf="65">65%</button>
+                  <button type="button" class="step-btn mono" data-conf="80">80%</button>
                   <button type="button" class="step-btn mono" data-conf="95">95%</button>
                 </div>
+                <div id="huddleGhostWrap" class="conf-ghost-track" aria-hidden="true"></div>
                 <div class="bet-footer">
                   <span class="muted-inline" id="huddleBlindHint">Hidden once locked in</span>
                   <button type="button" class="btn btn-ink" id="huddleLockBtn" disabled>Lock in bet</button>
@@ -474,14 +479,16 @@
               <label class="bet-title" for="challengeConfSlider" id="challengeDomainPrompt">Confidence</label>
               <span class="bet-value mono" id="challengeConfReadout">75%</span>
             </div>
-            <input type="range" id="challengeConfSlider" class="slider" min="50" max="99" step="1" value="75" />
+            <input type="range" id="challengeConfSlider" class="slider" min="10" max="99" step="1" value="65" />
             <div class="quick-steps" id="challengePresetRow">
+              <button type="button" class="step-btn mono" data-conf="10">10%</button>
+              <button type="button" class="step-btn mono" data-conf="30">30%</button>
               <button type="button" class="step-btn mono" data-conf="50">50%</button>
-              <button type="button" class="step-btn mono" data-conf="65">65%</button>
-              <button type="button" class="step-btn mono active" data-conf="75">75%</button>
-              <button type="button" class="step-btn mono" data-conf="85">85%</button>
+              <button type="button" class="step-btn mono active" data-conf="65">65%</button>
+              <button type="button" class="step-btn mono" data-conf="80">80%</button>
               <button type="button" class="step-btn mono" data-conf="95">95%</button>
             </div>
+            <div id="challengeGhostWrap" class="conf-ghost-track" aria-hidden="true"></div>
             <div class="row-end">
               <button type="button" class="btn btn-ink" id="challengeLockNextBtn" disabled>Next →</button>
             </div>

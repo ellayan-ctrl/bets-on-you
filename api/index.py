@@ -103,7 +103,7 @@ def bad(msg: str, code: int = 400):
     return jsonify({"error": msg}), code
 
 
-def read_confidence(payload: dict, lo: float = 0.50, hi: float = 0.99):
+def read_confidence(payload: dict, lo: float = 0.10, hi: float = 0.99):
     val = payload.get("confidence")
     if val is None:
         val = payload.get("probability")
@@ -239,7 +239,7 @@ def stats():
             c = float(r.get("confidence", 0.5))
             ok = bool(r.get("correct", False))
             mod = str(r.get("module", ""))
-            if 0.50 <= c <= 1.0:
+            if 0.10 <= c <= 1.0:
                 tracker.add(c, ok, module=mod)
         except (TypeError, ValueError):
             continue

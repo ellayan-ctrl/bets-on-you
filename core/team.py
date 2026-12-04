@@ -77,7 +77,7 @@ def score_team_round(question: Question, module_key: str, submissions: List[Dict
         name = str(sub.get("player") or "Player").strip()[:32] or "Player"
         answer = sub.get("answer")
         conf = float(sub.get("confidence", 0.5))
-        conf = max(0.50, min(0.99, conf))
+        conf = max(0.10, min(0.99, conf))
         correct = question.check(answer)
         score = brier(conf, correct)
         # Calibration points relative to 0.25 coin-flip baseline (positive = beat coin flip)
@@ -121,7 +121,7 @@ def _compute_crowd_consensus(question: Question,
         probs = [0.0] * m
         valid_count = 0
         for sub in submissions:
-            conf = max(0.50, min(0.99, float(sub.get("confidence", 0.5))))
+            conf = max(0.10, min(0.99, float(sub.get("confidence", 0.5))))
             try:
                 idx = int(sub.get("answer")) - 1
             except (TypeError, ValueError):
@@ -139,7 +139,7 @@ def _compute_crowd_consensus(question: Question,
 
         best_idx = max(range(m), key=lambda j: probs[j])
         raw_prob = probs[best_idx]
-        crowd_conf = max(0.50, min(0.99, raw_prob))
+        crowd_conf = max(0.10, min(0.99, raw_prob))
         crowd_answer = best_idx + 1
         crowd_correct = question.check(crowd_answer)
         crowd_brier = brier(crowd_conf, crowd_correct)
@@ -161,9 +161,9 @@ def _compute_crowd_consensus(question: Question,
             g = parse_numeric_guess(sub.get("answer"))
             if g is not None:
                 guesses.append(g)
-            confs.append(max(0.50, min(0.99, float(sub.get("confidence", 0.5)))))
+            confs.append(max(0.10, min(0.99, float(sub.get("confidence", 0.5)))))
         median_guess = statistics.median(guesses) if guesses else 0.0
-        crowd_conf = max(0.50, min(0.99, sum(confs) / len(confs)))
+        crowd_conf = max(0.10, min(0.99, sum(confs) / len(confs)))
         crowd_correct = question.check(median_guess) if guesses else False
         crowd_brier = brier(crowd_conf, crowd_correct)
         return {

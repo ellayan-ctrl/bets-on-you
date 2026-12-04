@@ -1,20 +1,24 @@
 """Scoring and calibration math.
 
 The Brier score for a round: you answer a question, then state your
-confidence p (0.50-0.99) that your answer is correct. The outcome o is
+confidence p (0.10-0.99) that your answer is correct. The outcome o is
 1 if you were right, 0 if wrong. Brier = (p - o)^2.
 
-Lower is better. Saying 50% on everything scores 0.25 no matter what, so
-the only way to a good score is being right when confident and hedging
-when unsure.
+Lower is better. Saying 10% when you get it right scores 0.81 — a heavy
+penalty for being right while claiming near-certainty you were wrong.
+The sweet spot is matching your stated probability to your actual hit rate.
 """
 
 import json
 import os
 from typing import Dict, List, Optional
 
-# Half-open confidence bins [lo, hi) covering [0.50, 1.00] with no gaps.
+# Half-open confidence bins [lo, hi) covering [0.10, 1.00] with no gaps.
 BINS = [
+    (0.10, 0.20, "10%-19%"),
+    (0.20, 0.30, "20%-29%"),
+    (0.30, 0.40, "30%-39%"),
+    (0.40, 0.50, "40%-49%"),
     (0.50, 0.60, "50%-59%"),
     (0.60, 0.70, "60%-69%"),
     (0.70, 0.80, "70%-79%"),

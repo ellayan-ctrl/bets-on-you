@@ -534,9 +534,38 @@ body {
 .quick-steps {
   display: flex;
   gap: 0.4rem;
-  margin-bottom: 1.1rem;
+  margin-bottom: 0.65rem;
   flex-wrap: wrap;
 }
+
+.conf-ghost-track {
+  position: relative;
+  height: 42px;
+  margin-top: 0.35rem;
+  margin-bottom: 0.65rem;
+}
+
+.conf-ghost {
+  position: absolute;
+  top: 0;
+  transition: left 0.15s ease-out;
+  pointer-events: none;
+}
+
+.conf-ghost--bonk {
+  animation: confGhostBonk 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+}
+
+@keyframes confGhostBonk {
+  0% { transform: scale(1) rotate(0deg); }
+  15% { transform: scale(1.2) rotate(-8deg); }
+  30% { transform: scale(0.9) rotate(8deg); }
+  45% { transform: scale(1.1) rotate(-5deg); }
+  60% { transform: scale(0.95) rotate(5deg); }
+  75% { transform: scale(1.05) rotate(-2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
 
 .step-btn {
   flex: 1 1 52px;
