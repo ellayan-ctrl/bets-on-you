@@ -10,6 +10,9 @@ ask -> answer -> bet (50-99%) -> resolve -> Brier score + Calibration Curve
 Saying `50%` on everything scores `0.250` no matter what — so the only way to lower your score is betting higher when you actually know and hedging honestly when you don't.
 
 ---
+## Team
+Built by Vishakha Panicker, Diana Sun and Ella Yan for Kiroween 2026.
+All commits were pushed from one GitHub account because we worked from a shared Kiro setup.
 
 ## Quick Start (Web UI)
 
