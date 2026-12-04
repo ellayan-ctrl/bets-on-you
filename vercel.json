@@ -2,13 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "solo/api/index.py": {
-      "includeFiles": "solo/core/**"
+      "includeFiles": "solo/core/**,solo/public/**"
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
       "destination": "/solo/api/index?__path=$1"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/solo/api/index"
     }
   ]
 }
