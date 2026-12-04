@@ -4,7 +4,11 @@ Calibration trainer and multiplayer game built for Kiroween 2024.
 Answer questions, bet your confidence (10–99%), and measure how well
 your stated odds match reality via the Brier score.
 
-**Built by Ella Yan, Vishakha Panicker & Diana Sun.**
+
+
+## Team
+Built by Vishakha Panicker, Diana Sun and Ella Yan for Kiroween 2026.
+All commits were pushed from one GitHub account because we worked from a shared Kiro setup.
 
 ---
 
@@ -27,7 +31,7 @@ directory holding that app's steering, specs, and hooks.
 | **Kiro spec** | `calibration-web-and-vercel` | `serverless-team-mode` |
 | **Unique feature** | Interactive calibration curve, forecasts | HMAC tokens, deterministic decks |
 | **Shared core** | `core/engine.py`, `core/questions.py`, `core/modules/` | same |
-
+ 
 ---
 
 ## Quick Start
@@ -45,7 +49,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python app.py
 ```
-
+  
 ---
 
 ## How Kiro Was Used
