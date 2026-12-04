@@ -1667,6 +1667,10 @@
 
   function renderCalibrationSVG(curve) {
     const wrap = document.getElementById('calibrationChartWrap');
+
+    // Remove any floating tooltip left by a previous render
+    document.querySelectorAll('.cal-tooltip').forEach((el) => el.remove());
+
     const W = 480;
     const H = 300;
     const padL = 44;
@@ -1687,7 +1691,6 @@
         <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" font-family="var(--font-mono)">${Math.round(yVal * 100)}%</text>
       `;
     });
-
     [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach((xVal) => {
       const x = xOf(xVal);
       grid += `
@@ -1702,35 +1705,172 @@
     `;
 
     const populated = curve.filter((row) => row.n > 0 && row.actual !== null);
+    const tooltipData = [];
     let pathD = '';
     let points = '';
+    let staticLabels = '';
+    let hoverZones = '';
 
     populated.forEach((row, idx) => {
       const cx = xOf(Math.max(0.1, Math.min(1.0, row.stated)));
       const cy = yOf(row.actual);
       pathD += `${idx === 0 ? 'M' : 'L'} ${cx.toFixed(1)} ${cy.toFixed(1)} `;
-      points += `
-        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2" />
-        <text x="${cx.toFixed(1)}" y="${(cy - 9).toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="10" font-family="var(--font-mono)">
-          ${Math.round(row.actual * 100)}% (${row.n})
-        </text>
-      `;
+
+      // Advice text keyed to the magnitude and direction of miscalibration
+      const gap = row.stated - row.actual;
+      const gapPct = Math.round(Math.abs(gap) * 100);
+      let gapLabel, advice;
+      if (Math.abs(gap) < 0.05) {
+        gapLabel = 'Well calibrated';
+        advice = 'Your confidence matches your hit rate here. This is exactly where you want to be.';
+      } else if (gap > 0.15) {
+        gapLabel = `${gapPct}pp overconfident`;
+        advice = `When you bet around ${Math.round(row.stated * 100)}%, you only get it right ${Math.round(row.actual * 100)}% of the time. Dial your confidence back in this range.`;
+      } else if (gap > 0.05) {
+        gapLabel = `${gapPct}pp overconfident`;
+        advice = `Slight overconfidence. Try betting a touch lower — maybe ${Math.round((row.stated - 0.08) * 100)}% — when you feel this sure.`;
+      } else if (gap < -0.15) {
+        gapLabel = `${gapPct}pp underconfident`;
+        advice = `You're sandbagging. You actually hit ${Math.round(row.actual * 100)}% when you bet ${Math.round(row.stated * 100)}%. Push your bet up — your gut knows more than you're admitting.`;
+      } else {
+        gapLabel = `${gapPct}pp underconfident`;
+        advice = `Slightly cautious. Your accuracy is higher than your stated bet. Try nudging up to around ${Math.round((row.stated + 0.07) * 100)}%.`;
+      }
+
+      tooltipData.push({ cx, cy, row, gapLabel, advice, gap });
+
+      // Visible dot
+      points += `<circle class="cal-pt" data-idx="${idx}"
+        cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5"
+        fill="var(--ink)" stroke="var(--surface)" stroke-width="2.5" />`;
+
+      // Faint label shown when no dot is active
+      staticLabels += `<text class="cal-static-label" data-idx="${idx}"
+        x="${cx.toFixed(1)}" y="${(cy - 9).toFixed(1)}"
+        text-anchor="middle" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">
+        ${Math.round(row.actual * 100)}%
+      </text>`;
+
+      // Large invisible hit zone — much easier to hover
+      hoverZones += `<circle class="cal-zone" data-idx="${idx}"
+        cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="22"
+        fill="transparent" style="cursor:crosshair" />`;
     });
 
-    const lineOrEmpty =
-      populated.length === 0
-        ? `<text x="${padL + plotW / 2}" y="${padT + plotH / 2}" text-anchor="middle" fill="var(--muted)" font-size="12">Answer a few questions to plot your curve</text>`
-        : `<path d="${pathD}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
+    const lineOrEmpty = populated.length === 0
+      ? `<text x="${padL + plotW / 2}" y="${padT + plotH / 2 - 10}" text-anchor="middle" fill="var(--muted)" font-size="12.5">Play a few rounds to build your curve</text>
+         <text x="${padL + plotW / 2}" y="${padT + plotH / 2 + 10}" text-anchor="middle" fill="var(--faint)" font-size="10.5">Each bin needs at least 1 answer</text>`
+      : `<path d="${pathD}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
+
+    // Crosshair lines hidden by default
+    const crosshair = `
+      <line id="calChX" x1="0" y1="${padT}" x2="0" y2="${H - padB}"
+            stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3" opacity="0" pointer-events="none"/>
+      <line id="calChY" x1="${padL}" y1="0" x2="${W - padR}" y2="0"
+            stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3" opacity="0" pointer-events="none"/>
+    `;
 
     wrap.innerHTML = `
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Calibration curve">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Calibration curve" style="cursor:crosshair">
         ${grid}
         ${diagonal}
+        ${crosshair}
         ${lineOrEmpty}
+        ${staticLabels}
         ${points}
-        <text x="${padL + plotW / 2}" y="${H - 5}" text-anchor="middle" fill="var(--muted)" font-size="10.5">Stated confidence</text>
+        ${hoverZones}
+        <text x="${padL + plotW / 2}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10.5">Stated confidence →</text>
+        <text x="10" y="${padT + plotH / 2}" text-anchor="middle" fill="var(--muted)" font-size="10.5"
+              transform="rotate(-90 10 ${padT + plotH / 2})">Hit rate</text>
       </svg>
     `;
+
+    const svg = wrap.querySelector('svg');
+    if (!svg || populated.length === 0) return;
+
+    // Single reusable floating tooltip
+    const floatTip = document.createElement('div');
+    floatTip.className = 'cal-tooltip hidden';
+    document.body.appendChild(floatTip);
+
+    // Crosshair tracks mouse across the whole plot area
+    svg.addEventListener('mousemove', (e) => {
+      const rect = svg.getBoundingClientRect();
+      const svgX = (e.clientX - rect.left) * (W / rect.width);
+      const svgY = (e.clientY - rect.top) * (H / rect.height);
+      const chX = svg.getElementById('calChX');
+      const chY = svg.getElementById('calChY');
+      if (svgX >= padL && svgX <= W - padR && svgY >= padT && svgY <= H - padB) {
+        if (chX) { chX.setAttribute('x1', svgX); chX.setAttribute('x2', svgX); chX.setAttribute('opacity', '1'); }
+        if (chY) { chY.setAttribute('y1', svgY); chY.setAttribute('y2', svgY); chY.setAttribute('opacity', '1'); }
+      } else {
+        if (chX) chX.setAttribute('opacity', '0');
+        if (chY) chY.setAttribute('opacity', '0');
+      }
+    });
+    svg.addEventListener('mouseleave', () => {
+      svg.getElementById('calChX').setAttribute('opacity', '0');
+      svg.getElementById('calChY').setAttribute('opacity', '0');
+    });
+
+    // Per-point hover
+    svg.querySelectorAll('.cal-zone').forEach((zone) => {
+      const idx = Number(zone.dataset.idx);
+      const td = tooltipData[idx];
+      if (!td) return;
+      const dot = svg.querySelector(`.cal-pt[data-idx="${idx}"]`);
+      const lbl = svg.querySelector(`.cal-static-label[data-idx="${idx}"]`);
+
+      zone.addEventListener('mouseenter', () => {
+        if (dot) { dot.setAttribute('r', '7.5'); dot.setAttribute('stroke-width', '3'); }
+        if (lbl) lbl.setAttribute('opacity', '0');
+
+        const isOver = td.gap > 0.05;
+        const isUnder = td.gap < -0.05;
+        const gapClass = isOver ? 'cal-tip-over' : isUnder ? 'cal-tip-under' : 'cal-tip-good';
+
+        floatTip.innerHTML = `
+          <div class="cal-tip-header">
+            <span class="cal-tip-bin">${Math.round(td.row.stated * 100)}% confidence bin</span>
+            <span class="cal-tip-n">${td.row.n} round${td.row.n === 1 ? '' : 's'}</span>
+          </div>
+          <div class="cal-tip-rows">
+            <div class="cal-tip-row">
+              <span class="cal-tip-key">You stated</span>
+              <span class="cal-tip-val">${Math.round(td.row.stated * 100)}%</span>
+            </div>
+            <div class="cal-tip-row">
+              <span class="cal-tip-key">Hit rate</span>
+              <span class="cal-tip-val">${Math.round(td.row.actual * 100)}%</span>
+            </div>
+            <div class="cal-tip-row">
+              <span class="cal-tip-key">Gap</span>
+              <span class="cal-tip-val ${gapClass}">${td.gapLabel}</span>
+            </div>
+          </div>
+          <div class="cal-tip-advice">${td.advice}</div>
+        `;
+        floatTip.classList.remove('hidden');
+      });
+
+      zone.addEventListener('mousemove', (e) => {
+        const tipW = floatTip.offsetWidth || 260;
+        const tipH = floatTip.offsetHeight || 130;
+        let left = e.clientX + 16;
+        let top = e.clientY - tipH / 2;
+        if (left + tipW > window.innerWidth - 12) left = e.clientX - tipW - 16;
+        if (top < 8) top = 8;
+        if (top + tipH > window.innerHeight - 8) top = window.innerHeight - tipH - 8;
+        floatTip.style.left = left + 'px';
+        floatTip.style.top = top + 'px';
+      });
+
+      zone.addEventListener('mouseleave', () => {
+        if (dot) { dot.setAttribute('r', '5'); dot.setAttribute('stroke-width', '2.5'); }
+        if (lbl) lbl.setAttribute('opacity', '1');
+        floatTip.classList.add('hidden');
+      });
+    });
   }
 
   // -------------------- FORECASTS VIEW --------------------

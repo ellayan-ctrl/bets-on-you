@@ -1545,6 +1545,100 @@ html[data-theme="dark"] .slider {
   display: block;
 }
 
+/* Calibration chart interactivity */
+.cal-pt {
+  transition: r 0.15s ease, stroke-width 0.15s ease;
+}
+
+.cal-static-label {
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+/* Floating calibration tooltip */
+.cal-tooltip {
+  position: fixed;
+  min-width: 240px;
+  max-width: 280px;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  z-index: 400;
+  pointer-events: none;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.cal-tip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cal-tip-bin {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.cal-tip-n {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.cal-tip-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+
+.cal-tip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.cal-tip-key {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.cal-tip-val {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.cal-tip-val.cal-tip-over {
+  color: var(--red);
+}
+
+.cal-tip-val.cal-tip-under {
+  color: var(--amber);
+}
+
+.cal-tip-val.cal-tip-good {
+  color: var(--green);
+}
+
+.cal-tip-advice {
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
 /* ==================== FORECASTS ==================== */
 .forecasts-stack {
   display: flex;
