@@ -4,7 +4,11 @@ Calibration trainer and multiplayer game built for Kiroween 2024.
 Answer questions, bet your confidence (10–99%), and measure how well
 your stated odds match reality via the Brier score.
 
-**Built by Ella Yan, Vishakha Panicker & Diana Sun.**
+
+
+## Team
+Built by Vishakha Panicker, Diana Sun and Ella Yan for Kiroween 2026.
+All commits were pushed from one GitHub account because we worked from a shared Kiro setup.
 
 ---
 
