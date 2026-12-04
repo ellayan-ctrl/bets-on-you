@@ -1,0 +1,7 @@
+{
+  "name": "Validate frontend JS and vercel.json on save",
+  "description": "Checks public/app.js syntax with node and validates vercel.json is well-formed JSON whenever either file is saved.",
+  "event": "PostFileSave",
+  "fileMatch": ["public/app.js", "vercel.json"],
+  "command": "node --check public/app.js && python -c \"import sys, json; json.load(open('vercel.json')); print('vercel.json valid')\" 2>&1"
+}
