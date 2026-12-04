@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bet on Yourself</title>
+  <meta name="description" content="Answer questions, bet on your confidence, and measure your calibration." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <button class="brand" id="brandHomeBtn" type="button">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 48 48" fill="none">
+            <path d="M12 30Q12 15 24 15Q36 15 36 30Q36 35 32 33Q28 35 26 33Q24 35 22 33Q20 35 18 33Q14 35 12 30Z" fill="currentColor"/>
+            <circle cx="20" cy="22" r="2.5" fill="var(--bg)"/>
+            <circle cx="28" cy="22" r="2.5" fill="var(--bg)"/>
+            <path d="M19 28Q24 32 29 28" stroke="var(--bg)" stroke-width="2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Bet on Yourself</span>
+      </button>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-btn active" data-view="solo" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+            <path d="M8 10h8M8 14h5"/>
+          </svg>
+          <span>Play</span>
+        </button>
+        <button class="nav-btn" data-view="team" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>Team</span>
+        </button>
+        <button class="nav-btn" data-view="stats" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18"/>
+            <path d="m7 15 4-4 3 2 5-6"/>
+          </svg>
+          <span>Calibration</span>
+          <span class="nav-badge mono" id="navBrierBadge">—</span>
+        </button>
+        <button class="nav-btn" data-view="forecasts" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <polyline points="12 7 12 12 15.5 14"/>
+          </svg>
+          <span>Forecasts</span>
+          <span class="nav-badge nav-badge-dark mono hidden" id="navForecastCount">0</span>
+        </button>
+      </nav>
+
+      <div class="header-tools">
+        <button class="tool-btn" id="howItWorksBtn" type="button" title="How scoring works" aria-label="How scoring works">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5"/>
+            <path d="M9.4 9.2a2.7 2.7 0 0 1 5.1 1c0 1.8-2.5 2.3-2.5 3.8"/>
+            <circle cx="12" cy="17.2" r="0.6" fill="currentColor"/>
+          </svg>
+        </button>
+        <button class="tool-btn" id="themeToggleBtn" type="button" title="Switch theme" aria-label="Switch light or dark theme">
+          <svg id="iconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6.5 6.5 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+          <svg id="iconSun" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2m-7.07-14.93 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- ==================== PLAY (SOLO) VIEW ==================== -->
+    <section id="view-solo" class="view active narrow-col" aria-label="Solo play">
+      <div class="topic-row" role="tablist" aria-label="Question category">
+        <button class="topic-pill active" data-module="mixed" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>All topics</span>
+        </button>
+        <button class="topic-pill" data-module="trivia" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg>
+          <span>Trivia</span>
+        </button>
+        <button class="topic-pill" data-module="estimation" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2m-5-1 2-2m-5-1 2-2"/></svg>
+          <span>Estimation</span>
+        </button>
+        <button class="topic-pill" data-module="diagnosis" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6m-3-3v6"/></svg>
+          <span>Diagnosis</span>
+        </button>
+        <button class="topic-pill" data-module="forecasting" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span>Forecasting</span>
+        </button>
+      </div>
+
+      <div class="sheet" id="soloArenaCard">
+        <div class="sheet-top">
+          <div class="meta-tags">
+            <span class="tag" id="soloQModule">Trivia</span>
+            <span class="tag tag-muted mono hidden" id="soloQTolerance">±15%</span>
+            <span class="tag tag-muted mono hidden" id="soloQResolveBy">Due 2027-01-01</span>
+          </div>
+          <button class="ghost-btn" id="soloSkipBtn" type="button" title="Draw another question">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Skip</span>
+          </button>
+        </div>
+
+        <h1 class="question-text" id="soloQPrompt">Loading question…</h1>
+
+        <div id="soloAnswerZone" class="answer-area"></div>
+
+        <!-- Confidence Control -->
+        <div class="bet-section" id="soloBetPanel">
+          <div class="bet-label-row">
+            <label class="bet-title" for="soloConfSlider" id="soloDomainPrompt">Confidence</label>
+            <span class="bet-value mono" id="soloConfReadout">75%</span>
+          </div>
+
+          <input type="range" id="soloConfSlider" class="slider" min="10" max="99" step="1" value="65" />
+
+          <div class="quick-steps" aria-label="Confidence presets">
+            <button type="button" class="step-btn mono" data-conf="10">10%</button>
+            <button type="button" class="step-btn mono" data-conf="30">30%</button>
+            <button type="button" class="step-btn mono" data-conf="50">50%</button>
+            <button type="button" class="step-btn mono active" data-conf="65">65%</button>
+            <button type="button" class="step-btn mono" data-conf="80">80%</button>
+            <button type="button" class="step-btn mono" data-conf="95">95%</button>
+          </div>
+
+          <div id="soloGhostWrap" class="conf-ghost-track" aria-hidden="true"></div>
+
+          <div class="bet-footer">
+            <div class="payoff-note mono">
+              If right: <strong id="soloPreviewRight">0.12</strong> &middot;
+              If wrong: <strong id="soloPreviewWrong">0.42</strong>
+              <span class="muted-inline">(pure guess ~0.50)</span>
+            </div>
+            <button type="button" class="btn btn-ink" id="soloSubmitBtn" disabled>
+              <span id="soloSubmitLabel">Lock in bet</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Resolution Feedback -->
+        <div class="result-section hidden" id="soloResolutionPanel" aria-live="polite">
+          <div class="result-banner" id="soloVerdictBanner">
+            <div class="result-left">
+              <span class="result-icon" id="soloVerdictIcon" aria-hidden="true"></span>
+              <div>
+                <div class="result-status" id="soloVerdictTag">Correct</div>
+                <div class="result-sub" id="soloVerdictHeadline"></div>
+              </div>
+            </div>
+            <div class="result-right">
+              <span class="result-brier-label">Brier</span>
+              <span class="result-brier-val mono" id="soloRoundBrier">0.063</span>
+            </div>
+          </div>
+
+          <div class="truth-block">
+            <div class="truth-line">
+              <span class="truth-key">Answer</span>
+              <span class="truth-val" id="soloRefAnswer">—</span>
+            </div>
+            <p class="truth-note" id="soloExplanation"></p>
+          </div>
+
+          <div class="row-end">
+            <button type="button" class="btn btn-ink" id="soloNextBtn">
+              <span>Next question</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="session-bar">
+        <span><strong class="mono" id="soloKpiRounds">0</strong> rounds</span>
+        <span class="sep">&middot;</span>
+        <span><strong class="mono" id="soloKpiAcc">—</strong> accuracy</span>
+        <span class="sep">&middot;</span>
+        <span>Mean Brier <strong class="mono" id="soloKpiBrier">—</strong></span>
+        <span class="sep">&middot;</span>
+        <span id="soloKpiRank" class="muted-inline">Warming up</span>
+      </div>
+    </section>
+
+    <!-- ==================== TEAM MODE VIEW ==================== -->
+    <section id="view-team" class="view wide-col" aria-label="Team mode">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title">Team Mode</h1>
+          <p class="page-sub">Compare individual calibration head-to-head and pool your group consensus.</p>
+        </div>
+        <div class="mode-switch" role="tablist" aria-label="Team play mode">
+          <button type="button" class="switch-btn active" data-teammode="huddle">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            <span>Same screen</span>
+          </button>
+          <button type="button" class="switch-btn" data-teammode="challenge">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Invite link</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SUBMODE 1: SAME SCREEN (HUDDLE) -->
+      <div id="teamHuddleContainer">
+        <div class="sheet" id="huddleSetupCard">
+          <div class="two-col">
+            <div>
+              <h2 class="block-title">Players</h2>
+              <p class="block-desc">Each person locks in an answer and confidence on their turn, then everyone reveals together.</p>
+
+              <div class="roster-list" id="huddleRosterList"></div>
+
+              <div class="input-group">
+                <input type="text" id="huddlePlayerInput" class="input" placeholder="Add player or team name…" maxlength="24" />
+                <button type="button" class="btn btn-outline" id="huddleAddPlayerBtn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m3-3h-6"/></svg>
+                  <span>Add</span>
+                </button>
+              </div>
+
+              <div class="preset-links">
+                <span>Quick setup:</span>
+                <button type="button" class="link-chip" data-preset="duel">2 Teams</button>
+                <button type="button" class="link-chip" data-preset="trio">3 Players</button>
+                <button type="button" class="link-chip" data-preset="squad">4 Players</button>
+              </div>
+            </div>
+
+            <div class="settings-col">
+              <div class="field">
+                <label class="label" for="huddleModuleSelect">Topic</label>
+                <select id="huddleModuleSelect" class="select">
+                  <option value="mixed">All topics (Trivia, Estimation, Diagnosis)</option>
+                  <option value="trivia">Trivia</option>
+                  <option value="estimation">Estimation</option>
+                  <option value="diagnosis">Diagnosis</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="label" for="huddleRoundsSelect">Rounds</label>
+                <select id="huddleRoundsSelect" class="select">
+                  <option value="3">3 rounds</option>
+                  <option value="5" selected>5 rounds</option>
+                  <option value="8">8 rounds</option>
+                  <option value="10">10 rounds</option>
+                </select>
+              </div>
+
+              <label class="check-label">
+                <input type="checkbox" id="huddleBlindToggle" checked />
+                <span>Hide previous picks until everyone locks in</span>
+              </label>
+
+              <button type="button" class="btn btn-ink btn-full" id="huddleStartBtn">
+                <span>Start game</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Same-Screen Match -->
+        <div class="hidden" id="huddleMatchArea">
+          <div class="match-bar">
+            <div class="meta-tags">
+              <span class="tag mono" id="huddleRoundPill">Round 1 / 5</span>
+              <span class="tag tag-muted" id="huddleQModule">Trivia</span>
+              <span class="tag tag-muted mono hidden" id="huddleQTolerance"></span>
+            </div>
+            <button type="button" class="ghost-btn" id="huddleEndEarlyBtn">Finish early</button>
+          </div>
+
+          <div class="match-grid">
+            <div class="sheet">
+              <div class="turn-bar" id="huddleTurnBanner">
+                <div class="turn-player">
+                  <span class="dot" id="huddleActiveDot"></span>
+                  <strong id="huddleActivePlayerName">Player 1</strong>
+                </div>
+                <div class="turn-dots" id="huddleTurnDots"></div>
+              </div>
+
+              <h2 class="question-text" id="huddleQPrompt">Loading…</h2>
+
+              <div id="huddleAnswerZone" class="answer-area"></div>
+
+              <div class="bet-section" id="huddleBetPanel">
+                <div class="bet-label-row">
+                  <label class="bet-title" for="huddleConfSlider" id="huddleDomainPrompt">Confidence</label>
+                  <span class="bet-value mono" id="huddleConfReadout">75%</span>
+                </div>
+                <input type="range" id="huddleConfSlider" class="slider" min="10" max="99" step="1" value="65" />
+                <div class="quick-steps" id="huddlePresetRow">
+                  <button type="button" class="step-btn mono" data-conf="10">10%</button>
+                  <button type="button" class="step-btn mono" data-conf="30">30%</button>
+                  <button type="button" class="step-btn mono" data-conf="50">50%</button>
+                  <button type="button" class="step-btn mono active" data-conf="65">65%</button>
+                  <button type="button" class="step-btn mono" data-conf="80">80%</button>
+                  <button type="button" class="step-btn mono" data-conf="95">95%</button>
+                </div>
+                <div id="huddleGhostWrap" class="conf-ghost-track" aria-hidden="true"></div>
+                <div class="bet-footer">
+                  <span class="muted-inline" id="huddleBlindHint">Hidden once locked in</span>
+                  <button type="button" class="btn btn-ink" id="huddleLockBtn" disabled>Lock in bet</button>
+                </div>
+              </div>
+
+              <!-- Round Reveal -->
+              <div class="result-section hidden" id="huddleRevealPanel">
+                <div class="truth-block">
+                  <div class="truth-line">
+                    <span class="truth-key">Answer</span>
+                    <span class="truth-val" id="huddleRefAnswer">—</span>
+                  </div>
+                  <p class="truth-note" id="huddleExplanation"></p>
+                </div>
+
+                <div class="consensus-box" id="huddleCrowdCard">
+                  <div class="consensus-top">
+                    <span class="consensus-label">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                      <strong id="huddleCrowdHeadline">Group consensus</strong>
+                    </span>
+                    <span class="mono" id="huddleCrowdBrier">Brier 0.000</span>
+                  </div>
+                  <p class="consensus-note" id="huddleCrowdDetail"></p>
+                </div>
+
+                <div class="player-cards" id="huddlePlayerResults"></div>
+
+                <div class="row-end">
+                  <button type="button" class="btn btn-ink" id="huddleNextRoundBtn">Next round →</button>
+                </div>
+              </div>
+            </div>
+
+            <aside class="sheet sidebar-sheet">
+              <h3 class="side-heading">Standings</h3>
+              <p class="side-sub">Lowest mean Brier leads</p>
+              <div id="huddleStandingsList" class="table-list"></div>
+              <div class="side-footer">
+                <span>Group consensus</span>
+                <strong class="mono" id="huddleCrowdMeanBrier">—</strong>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Final Match Summary -->
+        <div class="sheet hidden" id="huddleSummaryCard">
+          <div class="summary-top">
+            <h2 class="page-title" id="huddleWinnerHeadline">Final Standings</h2>
+            <p class="page-sub" id="huddleCrowdComparisonText"></p>
+          </div>
+          <div class="podium-list" id="huddlePodiumGrid"></div>
+          <div class="summary-actions">
+            <button type="button" class="btn btn-ink" id="huddleRematchBtn">Play again</button>
+            <button type="button" class="btn btn-outline" id="huddleNewSetupBtn">Edit players</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBMODE 2: INVITE LINK (REMOTE SEEDED CHALLENGE) -->
+      <div id="teamChallengeContainer" class="hidden">
+        <div class="sheet" id="challengeLobbyCard">
+          <div class="two-col">
+            <div>
+              <h2 class="block-title">Shareable Challenge</h2>
+              <p class="block-desc">Everyone who opens this link gets the exact same set of questions on their own device.</p>
+
+              <div class="room-box">
+                <div class="room-top">
+                  <div>
+                    <span class="label">Room code</span>
+                    <div class="room-code mono" id="challengeCodeDisplay">APEX-404</div>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-sm" id="challengeNewCodeBtn">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"/><path d="M16 16h5v5"/></svg>
+                    <span>New code</span>
+                  </button>
+                </div>
+
+                <div class="two-mini">
+                  <div class="field">
+                    <label class="label" for="challengeModuleSelect">Topic</label>
+                    <select id="challengeModuleSelect" class="select">
+                      <option value="mixed">All topics</option>
+                      <option value="trivia">Trivia</option>
+                      <option value="estimation">Estimation</option>
+                      <option value="diagnosis">Diagnosis</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="challengeRoundsSelect">Rounds</label>
+                    <select id="challengeRoundsSelect" class="select">
+                      <option value="3">3 rounds</option>
+                      <option value="5" selected>5 rounds</option>
+                      <option value="8">8 rounds</option>
+                      <option value="10">10 rounds</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="input-group">
+                  <input type="text" id="challengeShareUrl" class="input mono" readonly />
+                  <button type="button" class="btn btn-outline" id="challengeCopyLinkBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span>Copy</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-col">
+              <div class="field">
+                <label class="label" for="challengePlayerName">Your name</label>
+                <input type="text" id="challengePlayerName" class="input" placeholder="e.g. Ella" maxlength="24" />
+              </div>
+              <div class="field">
+                <label class="label" for="challengeJoinCodeInput">Or enter a room code</label>
+                <input type="text" id="challengeJoinCodeInput" class="input mono" placeholder="APEX-404" maxlength="24" />
+              </div>
+              <button type="button" class="btn btn-ink btn-full" id="challengePlayBtn">
+                <span>Start challenge</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </button>
+
+              <div class="room-lb-section">
+                <div class="row-between">
+                  <span class="label" style="margin:0">Leaderboard</span>
+                  <button type="button" class="ghost-btn" id="challengeRefreshLbBtn">Refresh</button>
+                </div>
+                <div id="challengeLobbyBoard" class="table-list"></div>
+                <div class="input-group mt-sm">
+                  <input type="text" id="challengeImportInput" class="input mono" placeholder="Paste teammate score link…" />
+                  <button type="button" class="btn btn-outline btn-sm" id="challengeImportBtn">Add</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Challenge Run -->
+        <div class="sheet narrow-sheet hidden" id="challengePlayCard">
+          <div class="sheet-top">
+            <div class="meta-tags">
+              <span class="tag mono" id="challengeActiveMeta">ROOM · 1/5</span>
+              <span class="tag tag-muted" id="challengeActiveModule">Trivia</span>
+            </div>
+            <button type="button" class="ghost-btn" id="challengeAbortBtn">Exit</button>
+          </div>
+
+          <h2 class="question-text" id="challengeQPrompt">Loading…</h2>
+          <div id="challengeAnswerZone" class="answer-area"></div>
+
+          <div class="bet-section">
+            <div class="bet-label-row">
+              <label class="bet-title" for="challengeConfSlider" id="challengeDomainPrompt">Confidence</label>
+              <span class="bet-value mono" id="challengeConfReadout">75%</span>
+            </div>
+            <input type="range" id="challengeConfSlider" class="slider" min="10" max="99" step="1" value="65" />
+            <div class="quick-steps" id="challengePresetRow">
+              <button type="button" class="step-btn mono" data-conf="10">10%</button>
+              <button type="button" class="step-btn mono" data-conf="30">30%</button>
+              <button type="button" class="step-btn mono" data-conf="50">50%</button>
+              <button type="button" class="step-btn mono active" data-conf="65">65%</button>
+              <button type="button" class="step-btn mono" data-conf="80">80%</button>
+              <button type="button" class="step-btn mono" data-conf="95">95%</button>
+            </div>
+            <div id="challengeGhostWrap" class="conf-ghost-track" aria-hidden="true"></div>
+            <div class="row-end">
+              <button type="button" class="btn btn-ink" id="challengeLockNextBtn" disabled>Next →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Challenge Results -->
+        <div class="sheet hidden" id="challengeResultsCard">
+          <div class="summary-top">
+            <span class="tag mono" id="challengeResultRoomPill">ROOM</span>
+            <h2 class="page-title" id="challengeResultHeadline" style="margin-top:0.5rem">Scorecard</h2>
+            <p class="page-sub">Send your result link back to your group to compare scores.</p>
+          </div>
+
+          <div class="input-group share-bar">
+            <input type="text" id="challengeResultShareUrl" class="input mono" readonly />
+            <button type="button" class="btn btn-ink" id="challengeCopyResultBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copy score link</span>
+            </button>
+          </div>
+
+          <div class="two-col">
+            <div>
+              <h3 class="side-heading">Standings</h3>
+              <div id="challengeFinalBoard" class="table-list"></div>
+              <div class="input-group mt-sm">
+                <input type="text" id="challengeResultImportInput" class="input mono" placeholder="Paste teammate score link…" />
+                <button type="button" class="btn btn-outline btn-sm" id="challengeResultImportBtn">Add</button>
+              </div>
+            </div>
+            <div>
+              <h3 class="side-heading">Your answers</h3>
+              <div id="challengeBreakdownList" class="breakdown-stack"></div>
+            </div>
+          </div>
+
+          <div class="summary-actions">
+            <button type="button" class="btn btn-outline" id="challengeBackLobbyBtn">New challenge</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CALIBRATION STATS VIEW ==================== -->
+    <section id="view-stats" class="view wide-col" aria-label="Calibration statistics">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title">Calibration</h1>
+          <p class="page-sub" id="statArchetypeDesc">Track how closely your stated confidence matches your actual hit rate.</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="resetStatsBtn">Clear history</button>
+      </div>
+
+      <div class="metrics-row">
+        <div class="sheet metric-card">
+          <span class="label">Mean Brier</span>
+          <span class="metric-num mono" id="statMeanBrier">—</span>
+          <span class="metric-note">Lower is better (0.25 = 50/50)</span>
+        </div>
+        <div class="sheet metric-card">
+          <span class="label">Accuracy</span>
+          <span class="metric-num mono" id="statAccuracy">—</span>
+          <span class="metric-note" id="statRoundsSub">0 rounds</span>
+        </div>
+        <div class="sheet metric-card">
+          <span class="label">Confidence gap</span>
+          <span class="metric-num mono" id="statBias">—</span>
+          <span class="metric-note" id="statBiasSub">Stated minus actual</span>
+        </div>
+        <div class="sheet metric-card">
+          <span class="label">Tendency</span>
+          <span class="metric-text" id="statArchetypeTitle">Warming up</span>
+          <span class="metric-note">Across all topics</span>
+        </div>
+      </div>
+
+      <div class="stats-columns">
+        <div class="sheet">
+          <h2 class="side-heading">Calibration curve</h2>
+          <p class="side-sub">Points along the dashed line mean your hit rate equals your stated odds.</p>
+          <div class="chart-box" id="calibrationChartWrap"></div>
+        </div>
+
+        <div class="sheet">
+          <h2 class="side-heading">By topic</h2>
+          <div id="moduleBreakdownList" class="table-list"></div>
+
+          <h2 class="side-heading" style="margin-top:1.5rem">Recent rounds</h2>
+          <div id="recentHistoryList" class="table-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FORECASTS VIEW ==================== -->
+    <section id="view-forecasts" class="view narrow-col" aria-label="Pending forecasts">
+      <div class="section-head">
+        <div>
+          <h1 class="page-title">Forecasts</h1>
+          <p class="page-sub">Future events you've called. Mark the outcome once it resolves.</p>
+        </div>
+        <button type="button" class="btn btn-ink btn-sm" id="jumpToForecastModuleBtn">+ New forecast</button>
+      </div>
+
+      <div class="sheet">
+        <div id="pendingForecastsList" class="forecasts-stack"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- HOW SCORING WORKS MODAL -->
+  <!-- Tutorial/Walkthrough Overlay -->
+  <div class="wt-overlay hidden" id="wtOverlay" role="dialog" aria-modal="true" aria-label="How to play">
+    
+    <!-- Spotlight mask for highlighting real UI elements -->
+    <div class="wt-spotlight" id="wtSpotlight"></div>
+    
+    <div class="wt-scene">
+      
+      <!-- Main ghost character (large, center stage) -->
+      <div class="wt-hero-ghost" id="wtHeroGhost"></div>
+      
+      <!-- Speech bubble -->
+      <div class="wt-bubble" id="wtBubble">
+        <div class="wt-bubble-inner">
+          <h2 class="wt-bubble-title" id="wtTitle"></h2>
+          <p class="wt-bubble-text" id="wtBody"></p>
+        </div>
+        <div class="wt-bubble-arrow"></div>
+      </div>
+
+      <!-- Interactive demo area (shown only on specific steps) -->
+      <div class="wt-demo-area hidden" id="wtDemoArea"></div>
+
+      <!-- Progress & Controls -->
+      <div class="wt-controls">
+        <div class="wt-progress">
+          <div class="wt-dots" id="wtDots"></div>
+          <div class="wt-step-label" id="wtStepLabel">Step 1 of 5</div>
+        </div>
+        <div class="wt-buttons">
+          <button type="button" class="btn btn-outline btn-sm" id="wtBackBtn">← Back</button>
+          <button type="button" class="btn btn-ink" id="wtNextBtn">Next →</button>
+          <button type="button" class="ghost-btn" id="wtSkipBtn">Skip</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-sheet">
+      <div class="row-between">
+        <h2 id="helpModalTitle" class="block-title" style="margin:0">How scoring works</h2>
+        <button type="button" class="tool-btn" id="closeHelpModalBtn" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="modal-p">
+        Pick an answer, then bet how sure you are from <strong>10%</strong> (nearly certain you're wrong) to <strong>99%</strong> (nearly certain you're right).
+        Each round is scored by the <strong>Brier score</strong>:
+      </p>
+      <div class="formula-box mono">Brier = (confidence &minus; outcome)&sup2; &nbsp;&middot;&nbsp; lower is better</div>
+      <div class="modal-examples">
+        <div class="modal-ex">
+          <span class="mono"><strong>90%</strong> &amp; right &rarr; <strong>0.010</strong></span>
+          <span>Strong score for confident knowledge</span>
+        </div>
+        <div class="modal-ex">
+          <span class="mono"><strong>50%</strong> either way &rarr; <strong>0.250</strong></span>
+          <span>Coin-flip baseline</span>
+        </div>
+        <div class="modal-ex">
+          <span class="mono"><strong>90%</strong> &amp; wrong &rarr; <strong>0.810</strong></span>
+          <span>Heavy penalty for overconfidence</span>
+        </div>
+        <div class="modal-ex">
+          <span class="mono"><strong>10%</strong> &amp; right &rarr; <strong>0.810</strong></span>
+          <span>Same penalty for being right while claiming you'd be wrong</span>
+        </div>
+      </div>
+      <p class="modal-foot">
+        Because Brier scoring is proper, the best strategy is always to state your honest probability — not to hedge.
+      </p>
+      <div style="margin-top:1rem;text-align:center">
+        <button type="button" class="btn btn-outline btn-sm" id="replayTutorialBtn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"/><path d="M3 3v5h5"/></svg>
+          Replay walkthrough
+        </button>
+      </div>
+
+      <div class="modal-about">
+        <div class="modal-about-row">
+          <span>Built by Ella Yan, Vishakha Panicker &amp; Diana Sun</span>
+          <span class="modal-about-sep">&middot;</span>
+          <span>Kiroween 2024</span>
+        </div>
+        <div class="modal-about-row">
+          <a class="modal-about-link" href="https://github.com/ellayan-ctrl/bet-on-yous" target="_blank" rel="noopener">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+            Source on GitHub
+          </a>
+          <span class="modal-about-sep">&middot;</span>
+          <a class="modal-about-link" href="https://github.com/ellayan-ctrl/bet-on-yous/blob/main/LICENSE" target="_blank" rel="noopener">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            MIT License
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

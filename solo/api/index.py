@@ -34,7 +34,7 @@ for d in (ROOT_DIR, SOLO_DIR):
         sys.path.insert(0, d)
 
 from urllib.parse import parse_qs, urlencode
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request
 
 from core import (
     CalibrationTracker,
@@ -56,7 +56,6 @@ from core import (
 from core.modules import INSTANT_MODULE_KEYS
 from core.questions import ForecastQuestion
 
-PUBLIC_DIR = os.path.join(SOLO_DIR, "public")
 API_SUBPATHS = ("health", "modules", "question", "score", "resolve", "stats", "team")
 
 
@@ -102,7 +101,7 @@ class VercelPathMiddleware:
         return self.wsgi_app(environ, start_response)
 
 
-app = Flask(__name__, static_folder=PUBLIC_DIR, static_url_path="")
+app = Flask(__name__)
 app.wsgi_app = VercelPathMiddleware(app.wsgi_app)
 
 
@@ -127,7 +126,7 @@ def read_confidence(payload: dict, lo: float = 0.10, hi: float = 0.99):
 
 @app.get("/")
 def index():
-    return send_from_directory(PUBLIC_DIR, "index.html")
+    return jsonify({"ok": True, "app": "bet-on-you"})
 
 
 @app.get("/api/health")
@@ -403,9 +402,7 @@ def team_challenge_import():
 
 @app.errorhandler(404)
 def fallback_spa(err):
-    if request.path.startswith("/api/"):
-        return bad("endpoint not found", 404)
-    return send_from_directory(PUBLIC_DIR, "index.html")
+    return bad("endpoint not found", 404)
 
 
 if __name__ == "__main__":
