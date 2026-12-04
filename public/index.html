@@ -602,21 +602,40 @@
   <!-- HOW SCORING WORKS MODAL -->
   <!-- Tutorial/Walkthrough Overlay -->
   <div class="wt-overlay hidden" id="wtOverlay" role="dialog" aria-modal="true" aria-label="How to play">
-    <div class="wt-card">
-      <div class="wt-dots" id="wtDots" aria-hidden="true"></div>
-      <div class="wt-stage" id="wtStage" aria-hidden="true"></div>
-      <div class="wt-text">
-        <h2 class="wt-title" id="wtTitle"></h2>
-        <p class="wt-body" id="wtBody"></p>
-        <div class="wt-demo hidden" id="wtDemo"></div>
+    
+    <!-- Spotlight mask for highlighting real UI elements -->
+    <div class="wt-spotlight" id="wtSpotlight"></div>
+    
+    <div class="wt-scene">
+      
+      <!-- Main ghost character (large, center stage) -->
+      <div class="wt-hero-ghost" id="wtHeroGhost"></div>
+      
+      <!-- Speech bubble -->
+      <div class="wt-bubble" id="wtBubble">
+        <div class="wt-bubble-inner">
+          <h2 class="wt-bubble-title" id="wtTitle"></h2>
+          <p class="wt-bubble-text" id="wtBody"></p>
+        </div>
+        <div class="wt-bubble-arrow"></div>
       </div>
-      <div class="wt-footer">
-        <button type="button" class="ghost-btn wt-skip" id="wtSkipBtn">Skip tutorial</button>
-        <div class="wt-nav">
+
+      <!-- Interactive demo area (shown only on specific steps) -->
+      <div class="wt-demo-area hidden" id="wtDemoArea"></div>
+
+      <!-- Progress & Controls -->
+      <div class="wt-controls">
+        <div class="wt-progress">
+          <div class="wt-dots" id="wtDots"></div>
+          <div class="wt-step-label" id="wtStepLabel">Step 1 of 5</div>
+        </div>
+        <div class="wt-buttons">
           <button type="button" class="btn btn-outline btn-sm" id="wtBackBtn">← Back</button>
           <button type="button" class="btn btn-ink" id="wtNextBtn">Next →</button>
+          <button type="button" class="ghost-btn" id="wtSkipBtn">Skip</button>
         </div>
       </div>
+
     </div>
   </div>
 

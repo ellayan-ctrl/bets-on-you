@@ -1801,248 +1801,244 @@
 
   const TUTORIAL_STEPS = [
     {
-      title: "Welcome to Bet on Yourself",
-      body: "This isn't a normal quiz. You don't just pick an answer — you also bet on how sure you are. The game measures whether your confidence matches reality.",
-      stage: 'welcome',
-      nextLabel: "Let's go →",
+      title: "Hey! I'm your confidence ghost",
+      body: "Welcome to Bet on Yourself. This isn't a normal quiz — you don't just pick answers, you bet on how sure you are. I'll show you how it works.",
+      ghostMood: 'welcome',
+      nextLabel: "Show me →",
     },
     {
-      title: "Step 1: Pick your answer",
-      body: "Every question has 2–4 options (or a number to estimate). Read it carefully, then pick what you think is right. Don't worry about confidence yet.",
-      stage: 'answer',
+      title: "Step 1: Answer the question",
+      body: "Every round, you'll see a question with 2–4 choices (or a number to estimate). Read it carefully and pick what you think is right. Easy, right?",
+      ghostMood: 'thinking',
       nextLabel: "Got it →",
     },
     {
       title: "Step 2: Bet your confidence",
-      body: "After you pick, drag the slider to say how sure you are — anywhere from 10% (nearly certain you're wrong) to 99% (nearly certain you're right). Your little ghost shows your mood.",
-      stage: 'slider',
-      nextLabel: "Makes sense →",
-    },
-    {
-      title: "Step 3: The Brier score",
-      body: "Your score is (confidence − outcome)². Lower is better. Saying 90% and being right scores 0.010. Saying 90% and being wrong scores 0.810. The penalty for overconfidence is real.",
-      stage: 'brier',
-      demo: [
-        { label: "90% · right", value: "0.010", good: true },
-        { label: "50% · either", value: "0.250", good: null },
-        { label: "90% · wrong", value: "0.810", good: false },
-        { label: "10% · right", value: "0.810", good: false },
-      ],
+      body: "Here's the twist — after you answer, you tell me how sure you are. Try dragging the slider below. Watch me change as your confidence changes!",
+      ghostMood: 'interactive',
+      showLiveSlider: true,
       nextLabel: "I see →",
     },
     {
-      title: "Step 4: Calibration",
-      body: "Over many rounds, your Calibration tab plots whether your stated confidence matches your actual hit rate. The goal is to land on the diagonal — that's perfect calibration.",
-      stage: 'curve',
-      nextLabel: "Start playing →",
+      title: "Step 3: The Brier score",
+      body: "Your score is (confidence − outcome)². Lower is better. If you're 90% sure and right, you score 0.010 (great!). But 90% and wrong? That's 0.810 — ouch. The game punishes overconfidence hard.",
+      ghostMood: 'teaching',
+      showBrierDemo: true,
+      nextLabel: "Makes sense →",
+    },
+    {
+      title: "The long game: Calibration",
+      body: "Over many rounds, we'll plot whether your stated confidence matches your real accuracy. Land on the perfect diagonal and you're calibrated. That's the ultimate goal.",
+      ghostMood: 'wise',
+      nextLabel: "Let's play! →",
       isLast: true,
     },
   ];
 
   let wtStep = 0;
+  let wtLiveConfidence = 65;
 
-  function buildWtGhost(size, bodyColor, eyeExpr, mouthPath, animClass, extras = '') {
-    const bodyPath = 'M4 18 Q4 4 16 4 Q28 4 28 18 Q28 23 25 21.5 Q22 23 20 21.5 Q18 23 16 21.5 Q14 23 12 21.5 Q10 23 7 21.5 Q4 23 4 18Z';
-    return `
-      <div class="wt-ghost-wrap ${animClass}" style="width:${size}px;height:${size}px">
-        <svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-          ${extras}
-          <path d="${bodyPath}" fill="${bodyColor}" stroke="var(--border-strong)" stroke-width="1.2"/>
-          ${eyeExpr}
-          ${mouthPath}
-        </svg>
-      </div>`;
-  }
+  function buildHeroGhost(mood) {
+    let bodyColor, eyes, mouth, extras = '';
 
-  function buildWtStage(step) {
-    const s = TUTORIAL_STEPS[step];
-    const el = document.getElementById('wtStage');
+    if (mood === 'welcome') {
+      bodyColor = '#F5F0E8';
+      eyes = `
+        <ellipse cx="52" cy="54" rx="11" ry="11" fill="#18181B"/>
+        <circle cx="56" cy="50" r="4" fill="white"/>
+        <ellipse cx="108" cy="54" rx="11" ry="11" fill="#18181B"/>
+        <circle cx="112" cy="50" r="4" fill="white"/>`;
+      mouth = `<path d="M56 92 Q80 108 104 92" stroke="#18181B" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+      extras = `
+        <circle cx="20" cy="30" r="6" fill="#FDE68A"><animate attributeName="opacity" values="0;1;0" dur="1.5s" repeatCount="indefinite"/></circle>
+        <circle cx="140" cy="40" r="5" fill="#A5F3FC"><animate attributeName="opacity" values="1;0;1" dur="1.2s" repeatCount="indefinite"/></circle>
+        <circle cx="30" cy="130" r="4" fill="#FCA5A5"><animate attributeName="opacity" values="0;1;0" dur="1.8s" repeatCount="indefinite"/></circle>`;
 
-    if (s.stage === 'welcome') {
-      // Large friendly ghost floating
-      const eyes = `
-        <ellipse cx="11" cy="13" rx="2.8" ry="2.8" fill="#18181B"/>
-        <circle cx="12" cy="12" r="1" fill="white"/>
-        <ellipse cx="21" cy="13" rx="2.8" ry="2.8" fill="#18181B"/>
-        <circle cx="22" cy="12" r="1" fill="white"/>`;
-      const mouth = `<path d="M11 20 Q16 24 21 20" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
-      const stars = `
-        <circle cx="4" cy="4" r="1.5" fill="#FDE68A"><animate attributeName="opacity" values="0;1;0" dur="1.2s" repeatCount="indefinite"/></circle>
-        <circle cx="28" cy="6" r="1.2" fill="#A5F3FC"><animate attributeName="opacity" values="1;0;1" dur="0.9s" repeatCount="indefinite"/></circle>
-        <circle cx="6" cy="26" r="1" fill="#FCA5A5"><animate attributeName="opacity" values="0;1;0" dur="1.5s" repeatCount="indefinite"/></circle>`;
-      el.innerHTML = buildWtGhost(96, '#F5F0E8', eyes, mouth, 'wt-anim-float', stars);
+    } else if (mood === 'thinking') {
+      bodyColor = '#D6E8D0';
+      eyes = `
+        <ellipse cx="52" cy="56" rx="10" ry="8" fill="#18181B"/>
+        <circle cx="55" cy="53" r="3.5" fill="white"/>
+        <ellipse cx="108" cy="56" rx="10" ry="8" fill="#18181B"/>
+        <circle cx="111" cy="53" r="3.5" fill="white"/>`;
+      mouth = `<path d="M56 90 Q80 96 104 90" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      // Thinking cloud
+      extras = `
+        <circle cx="130" cy="30" r="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2" opacity="0.9"/>
+        <circle cx="145" cy="22" r="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2" opacity="0.9"/>
+        <circle cx="155" cy="35" r="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2" opacity="0.9"/>
+        <text x="142" y="32" font-size="18" fill="var(--ink)">?</text>`;
 
-    } else if (s.stage === 'answer') {
-      // Ghost pointing right toward imaginary choices
-      const eyes = `
-        <ellipse cx="10" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
-        <circle cx="11" cy="12" r="0.9" fill="white"/>
-        <ellipse cx="21" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
-        <circle cx="22" cy="12" r="0.9" fill="white"/>`;
-      const mouth = `<path d="M12 19 Q16 22 20 19" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
-      // Pointing arm
-      const arm = `<path d="M28 14 L36 11" stroke="var(--border-strong)" stroke-width="2" stroke-linecap="round"/>
-                   <circle cx="37" cy="10.5" r="2.5" fill="#FDDCB5" stroke="var(--border-strong)" stroke-width="1"/>`;
-      // Fake choice buttons
-      const choices = `
-        <g transform="translate(45, 2)">
-          <rect x="0" y="0" width="55" height="20" rx="5" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
-          <text x="8" y="14" fill="var(--muted)" font-size="9" font-family="sans-serif">Choice A</text>
-        </g>
-        <g transform="translate(45, 26)">
-          <rect x="0" y="0" width="55" height="20" rx="5" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-          <text x="8" y="14" fill="var(--ink)" font-size="9" font-family="sans-serif" font-weight="600">Choice B ✓</text>
-        </g>
-        <g transform="translate(45, 52)">
-          <rect x="0" y="0" width="55" height="20" rx="5" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
-          <text x="8" y="14" fill="var(--muted)" font-size="9" font-family="sans-serif">Choice C</text>
-        </g>`;
-      el.innerHTML = `
-        <svg width="120" height="90" viewBox="0 0 120 90" fill="none" class="wt-anim-point" xmlns="http://www.w3.org/2000/svg">
-          <path d="M4 18 Q4 4 16 4 Q28 4 28 18 Q28 23 25 21.5 Q22 23 20 21.5 Q18 23 16 21.5 Q14 23 12 21.5 Q10 23 7 21.5 Q4 23 4 18Z" fill="#D4EDD4" stroke="var(--border-strong)" stroke-width="1.2"/>
-          ${eyes}${mouth}${arm}${choices}
-        </svg>`;
+    } else if (mood === 'interactive') {
+      // Changes based on wtLiveConfidence
+      if (wtLiveConfidence <= 29) {
+        bodyColor = '#C8D8F0';
+        eyes = `
+          <ellipse cx="50" cy="54" rx="12" ry="14" fill="#18181B"/>
+          <circle cx="54" cy="50" r="4" fill="white"/>
+          <ellipse cx="110" cy="54" rx="12" ry="14" fill="#18181B"/>
+          <circle cx="114" cy="50" r="4" fill="white"/>`;
+        mouth = `<path d="M56 96 Q80 88 104 96" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      } else if (wtLiveConfidence <= 49) {
+        bodyColor = '#D6E8D0';
+        eyes = `
+          <ellipse cx="52" cy="56" rx="10" ry="8" fill="#18181B"/>
+          <circle cx="55" cy="53" r="3" fill="white"/>
+          <ellipse cx="108" cy="56" rx="10" ry="8" fill="#18181B"/>
+          <circle cx="111" cy="53" r="3" fill="white"/>`;
+        mouth = `<path d="M56 92 Q80 96 104 92" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      } else if (wtLiveConfidence <= 69) {
+        bodyColor = '#F5F0E8';
+        eyes = `
+          <ellipse cx="52" cy="56" rx="10" ry="10" fill="#18181B"/>
+          <circle cx="55" cy="53" r="3.5" fill="white"/>
+          <ellipse cx="108" cy="56" rx="10" ry="10" fill="#18181B"/>
+          <circle cx="111" cy="53" r="3.5" fill="white"/>`;
+        mouth = `<path d="M54 90 Q80 102 106 90" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      } else if (wtLiveConfidence <= 84) {
+        bodyColor = '#D4EDD4';
+        eyes = `
+          <ellipse cx="52" cy="58" rx="10" ry="8" fill="#18181B"/>
+          <circle cx="55" cy="55" r="3.5" fill="white"/>
+          <path d="M38 48 Q52 52 66 48" stroke="#18181B" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="108" cy="58" rx="10" ry="8" fill="#18181B"/>
+          <circle cx="111" cy="55" r="3.5" fill="white"/>
+          <path d="M94 48 Q108 52 122 48" stroke="#18181B" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+        mouth = `<path d="M60 94 Q80 100 100 94" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      } else {
+        bodyColor = '#FDDCB5';
+        eyes = `
+          <ellipse cx="50" cy="52" rx="12" ry="13" fill="#18181B"/>
+          <circle cx="54" cy="48" r="4.5" fill="white"/>
+          <ellipse cx="110" cy="52" rx="12" ry="13" fill="#18181B"/>
+          <circle cx="114" cy="48" r="4.5" fill="white"/>`;
+        mouth = `<path d="M56 98 Q80 86 104 98" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+        extras = `
+          <ellipse cx="128" cy="50" rx="6" ry="8" fill="#7DD3FC" opacity="0.85"/>
+          <ellipse cx="140" cy="66" rx="5" ry="7" fill="#7DD3FC" opacity="0.65"/>`;
+      }
 
-    } else if (s.stage === 'slider') {
-      // Ghost on a track, sliding between scared and sweating
-      el.innerHTML = `
-        <div style="position:relative;width:280px">
-          <div style="position:relative;height:60px">
-            <div class="wt-track" style="bottom:14px"></div>
-            <span class="wt-track-label" style="left:0;bottom:18px">10%</span>
-            <span class="wt-track-label" style="right:0;bottom:18px">99%</span>
-            <!-- Scared ghost -->
-            <div class="wt-ghost-wrap" style="position:absolute;left:0;top:4px;animation:wtSlide 2.5s ease-in-out infinite alternate">
-              <svg width="52" height="52" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M4 18 Q4 4 16 4 Q28 4 28 18 Q28 24 25 22 Q22 24 20 22 Q18 24 16 22 Q14 24 12 22 Q10 24 7 22 Q4 24 4 18Z" fill="#C8D8F0" stroke="var(--border-strong)" stroke-width="1.2"/>
-                <ellipse cx="10" cy="13" rx="3" ry="3.5" fill="#18181B"/>
-                <circle cx="11" cy="12" r="1" fill="white"/>
-                <ellipse cx="22" cy="13" rx="3" ry="3.5" fill="#18181B"/>
-                <circle cx="23" cy="12" r="1" fill="white"/>
-                <path d="M12 20 Q16 18 20 20" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-                <animateTransform attributeName="transform" type="translate" values="0,0;-1,0;1,0;0,0" dur="0.25s" repeatCount="indefinite"/>
-              </svg>
-            </div>
-          </div>
-          <p style="text-align:center;font-size:0.78rem;color:var(--muted);margin:0.25rem 0 0;font-family:var(--font-sans)">Drag the ghost — or the slider — to set your bet</p>
-        </div>`;
+    } else if (mood === 'teaching') {
+      bodyColor = '#F5F0E8';
+      eyes = `
+        <ellipse cx="52" cy="56" rx="10" ry="10" fill="#18181B"/>
+        <circle cx="55" cy="53" r="3.5" fill="white"/>
+        <ellipse cx="108" cy="56" rx="10" ry="10" fill="#18181B"/>
+        <circle cx="111" cy="53" r="3.5" fill="white"/>`;
+      mouth = `<path d="M56 92 Q80 100 104 92" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      // Pointing finger
+      extras = `
+        <path d="M140 70 L165 50" stroke="var(--border-strong)" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="168" cy="47" r="10" fill="${bodyColor}" stroke="var(--border-strong)" stroke-width="3"/>`;
 
-    } else if (s.stage === 'brier') {
-      // Two ghosts: left bouncing happy (right), right bonking (wrong)
-      el.innerHTML = `
-        <div style="display:flex;gap:2rem;align-items:flex-start">
-          <div style="text-align:center;position:relative">
-            <div class="wt-score-bubble wt-score-good" style="position:relative;display:inline-block;margin-bottom:0.5rem;animation-delay:0.1s">0.010</div>
-            <div class="wt-ghost-wrap wt-anim-bounce" style="display:block">
-              <svg width="64" height="64" viewBox="0 0 32 32" fill="none">
-                <path d="M4 18 Q4 4 16 4 Q28 4 28 18 Q28 23 25 21.5 Q22 23 20 21.5 Q18 23 16 21.5 Q14 23 12 21.5 Q10 23 7 21.5 Q4 23 4 18Z" fill="#D4EDD4" stroke="var(--border-strong)" stroke-width="1.2"/>
-                <ellipse cx="10" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
-                <circle cx="10.8" cy="12.3" r="0.9" fill="white"/>
-                <ellipse cx="22" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
-                <circle cx="22.8" cy="12.3" r="0.9" fill="white"/>
-                <path d="M11 20 Q16 24 21 20" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <div style="font-size:0.75rem;color:var(--green);font-weight:600;margin-top:0.25rem">90% · right</div>
-          </div>
-          <div style="text-align:center;font-size:1.5rem;color:var(--muted);padding-top:1.5rem">vs</div>
-          <div style="text-align:center;position:relative">
-            <div class="wt-score-bubble wt-score-bad" style="position:relative;display:inline-block;margin-bottom:0.5rem">0.810</div>
-            <div class="wt-ghost-wrap wt-anim-bonk" style="display:block">
-              <svg width="64" height="64" viewBox="0 0 32 32" fill="none">
-                <path d="M4 18 Q4 4 16 4 Q28 4 28 18 Q28 23 25 21.5 Q22 23 20 21.5 Q18 23 16 21.5 Q14 23 12 21.5 Q10 23 7 21.5 Q4 23 4 18Z" fill="#FDDCB5" stroke="var(--border-strong)" stroke-width="1.2"/>
-                <ellipse cx="10" cy="12.5" rx="3" ry="3.2" fill="#18181B"/>
-                <circle cx="11" cy="11.5" r="1.1" fill="white"/>
-                <ellipse cx="22" cy="12.5" rx="3" ry="3.2" fill="#18181B"/>
-                <circle cx="23" cy="11.5" r="1.1" fill="white"/>
-                <path d="M12 20.5 Q16 17.5 20 20.5" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-                <ellipse cx="26" cy="11" rx="1.5" ry="2" fill="#7DD3FC" opacity="0.85"/>
-              </svg>
-            </div>
-            <div style="font-size:0.75rem;color:var(--red);font-weight:600;margin-top:0.25rem">90% · wrong</div>
-          </div>
-        </div>
-        <div class="wt-formula" style="position:static;margin-top:0.75rem;text-align:center">Brier = (confidence − outcome)²</div>`;
-
-    } else if (s.stage === 'curve') {
-      // Ghost walking along the perfect calibration diagonal
-      el.innerHTML = `
-        <div style="position:relative;width:260px;height:120px">
-          <!-- Mini calibration chart -->
-          <svg width="260" height="110" viewBox="0 0 260 110" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- Axes -->
-            <line x1="30" y1="10" x2="30" y2="90" stroke="var(--border-strong)" stroke-width="1.5"/>
-            <line x1="30" y1="90" x2="240" y2="90" stroke="var(--border-strong)" stroke-width="1.5"/>
-            <!-- Perfect diagonal -->
-            <line x1="30" y1="90" x2="240" y2="10" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="5 4"/>
-            <!-- Axis labels -->
-            <text x="125" y="108" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="sans-serif">Stated confidence</text>
-            <text x="8" y="52" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="sans-serif" transform="rotate(-90,10,52)">Actual hit rate</text>
-            <!-- Example player curve (slightly overconfident) -->
-            <polyline points="45,82 95,65 145,52 195,38 230,22"
-              stroke="var(--green)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="45" cy="82" r="3.5" fill="var(--green)"/>
-            <circle cx="95" cy="65" r="3.5" fill="var(--green)"/>
-            <circle cx="145" cy="52" r="3.5" fill="var(--green)"/>
-            <circle cx="195" cy="38" r="3.5" fill="var(--green)"/>
-            <circle cx="230" cy="22" r="3.5" fill="var(--green)"/>
-          </svg>
-          <!-- Ghost walking along the diagonal -->
-          <div style="position:absolute;bottom:22px;left:14px;animation:wtWalk 3s ease-in-out infinite">
-            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-              <path d="M4 18 Q4 4 16 4 Q28 4 28 18 Q28 23 25 21.5 Q22 23 20 21.5 Q18 23 16 21.5 Q14 23 12 21.5 Q10 23 7 21.5 Q4 23 4 18Z" fill="#F5F0E8" stroke="var(--border-strong)" stroke-width="1.2"/>
-              <ellipse cx="11" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
-              <circle cx="11.8" cy="12.3" r="0.9" fill="white"/>
-              <ellipse cx="21" cy="13" rx="2.5" ry="2.5" fill="#18181B"/>
-              <circle cx="21.8" cy="12.3" r="0.9" fill="white"/>
-              <path d="M12 19 Q16 22 20 19" stroke="#18181B" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-            </svg>
-          </div>
-        </div>`;
+    } else if (mood === 'wise') {
+      bodyColor = '#E8F4E8';
+      eyes = `
+        <ellipse cx="52" cy="58" rx="9" ry="9" fill="#18181B"/>
+        <circle cx="54" cy="55" r="3" fill="white"/>
+        <ellipse cx="108" cy="58" rx="9" ry="9" fill="#18181B"/>
+        <circle cx="110" cy="55" r="3" fill="white"/>`;
+      mouth = `<path d="M58 90 Q80 96 102 90" stroke="#18181B" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+      // Little halo
+      extras = `
+        <ellipse cx="80" cy="10" rx="35" ry="8" fill="none" stroke="#FDE68A" stroke-width="3" opacity="0.8"/>`;
     }
+
+    // Ghost body path (larger scale)
+    const bodyPath = 'M20 90 Q20 20 80 20 Q140 20 140 90 Q140 115 125 108 Q110 115 100 108 Q90 115 80 108 Q70 115 60 108 Q50 115 35 108 Q20 115 20 90Z';
+
+    return `
+      <svg width="160" height="160" viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+        ${extras}
+        <path d="${bodyPath}" fill="${bodyColor}" stroke="var(--border-strong)" stroke-width="4.5"/>
+        ${eyes}
+        ${mouth}
+      </svg>`;
   }
 
   function renderWtStep(step) {
     const s = TUTORIAL_STEPS[step];
+    const heroEl = document.getElementById('wtHeroGhost');
+    const bubbleEl = document.getElementById('wtBubble');
+    const demoEl = document.getElementById('wtDemoArea');
 
-    // Dots
+    // Update hero ghost
+    heroEl.innerHTML = buildHeroGhost(s.ghostMood);
+    heroEl.style.animation = 'none';
+    setTimeout(() => heroEl.style.animation = '', 10);
+
+    // Update speech bubble
+    document.getElementById('wtTitle').textContent = s.title;
+    document.getElementById('wtBody').textContent = s.body;
+    bubbleEl.style.animation = 'none';
+    setTimeout(() => bubbleEl.style.animation = '', 10);
+
+    // Handle demo area
+    demoEl.classList.add('hidden');
+    demoEl.innerHTML = '';
+
+    if (s.showLiveSlider) {
+      demoEl.classList.remove('hidden');
+      demoEl.innerHTML = `
+        <div class="wt-live-slider">
+          <div class="wt-live-ghost" id="wtLiveGhost">${buildHeroGhost('interactive').replace('160', '72').replace('viewBox="0 0 160 160"', 'viewBox="0 0 160 160"')}</div>
+          <div class="wt-live-readout" id="wtLiveReadout">${wtLiveConfidence}%</div>
+          <input type="range" id="wtLiveSliderInput" class="slider" min="10" max="99" step="1" value="${wtLiveConfidence}" />
+          <div class="wt-live-hint">👆 Try dragging me! Watch the ghost change mood</div>
+        </div>`;
+
+      const sliderInput = document.getElementById('wtLiveSliderInput');
+      sliderInput.addEventListener('input', () => {
+        wtLiveConfidence = Number(sliderInput.value);
+        document.getElementById('wtLiveReadout').textContent = `${wtLiveConfidence}%`;
+        document.getElementById('wtLiveGhost').innerHTML = buildHeroGhost('interactive').replace('160', '72').replace('viewBox="0 0 160 160"', 'viewBox="0 0 160 160"');
+        document.getElementById('wtLiveGhost').classList.add('wobble');
+        setTimeout(() => document.getElementById('wtLiveGhost').classList.remove('wobble'), 600);
+        // Also update the main hero
+        heroEl.innerHTML = buildHeroGhost('interactive');
+      });
+
+    } else if (s.showBrierDemo) {
+      demoEl.classList.remove('hidden');
+      demoEl.innerHTML = `
+        <div class="wt-demo-title">Example scores</div>
+        <div class="wt-demo-content">
+          <div class="wt-demo-row">
+            <span class="wt-demo-label">90% confident · right</span>
+            <span class="wt-demo-value good">0.010</span>
+          </div>
+          <div class="wt-demo-row">
+            <span class="wt-demo-label">50% coin flip · either way</span>
+            <span class="wt-demo-value neutral">0.250</span>
+          </div>
+          <div class="wt-demo-row">
+            <span class="wt-demo-label">90% confident · wrong</span>
+            <span class="wt-demo-value bad">0.810</span>
+          </div>
+          <div class="wt-demo-row">
+            <span class="wt-demo-label">10% low bet · but you were right</span>
+            <span class="wt-demo-value bad">0.810</span>
+          </div>
+        </div>`;
+    }
+
+    // Update progress
     const dotsEl = document.getElementById('wtDots');
     dotsEl.innerHTML = TUTORIAL_STEPS.map((_, i) =>
       `<div class="wt-dot ${i < step ? 'done' : i === step ? 'active' : ''}"></div>`
     ).join('');
+    document.getElementById('wtStepLabel').textContent = `Step ${step + 1} of ${TUTORIAL_STEPS.length}`;
 
-    // Stage
-    buildWtStage(step);
-
-    // Text
-    document.getElementById('wtTitle').textContent = s.title;
-    document.getElementById('wtBody').textContent = s.body;
-
-    const demoEl = document.getElementById('wtDemo');
-    if (s.demo) {
-      demoEl.classList.remove('hidden');
-      demoEl.innerHTML = s.demo.map(row => {
-        const color = row.good === true ? 'var(--green)' : row.good === false ? 'var(--red)' : 'var(--muted)';
-        return `
-          <div class="wt-demo-row">
-            <span style="color:var(--ink-soft)">${row.label}</span>
-            <span class="mono" style="color:${color};font-weight:600">${row.value}</span>
-          </div>`;
-      }).join('');
-    } else {
-      demoEl.classList.add('hidden');
-      demoEl.innerHTML = '';
-    }
-
-    // Buttons
+    // Update buttons
     const backBtn = document.getElementById('wtBackBtn');
     const nextBtn = document.getElementById('wtNextBtn');
     backBtn.style.visibility = step === 0 ? 'hidden' : 'visible';
-    nextBtn.textContent = s.nextLabel || (s.isLast ? 'Start playing →' : 'Next →');
+    nextBtn.textContent = s.nextLabel || (s.isLast ? 'Start playing! →' : 'Next →');
   }
 
   function openWalkthrough() {
     wtStep = 0;
+    wtLiveConfidence = 65;
     document.getElementById('wtOverlay').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     renderWtStep(0);
@@ -2073,18 +2069,26 @@
 
     document.getElementById('wtSkipBtn').addEventListener('click', closeWalkthrough);
 
-    // Keyboard navigation inside tutorial
+    // Keyboard navigation
     document.addEventListener('keydown', (e) => {
       if (document.getElementById('wtOverlay').classList.contains('hidden')) return;
-      if (e.key === 'ArrowRight' || e.key === 'Enter') document.getElementById('wtNextBtn').click();
-      if (e.key === 'ArrowLeft') document.getElementById('wtBackBtn').click();
-      if (e.key === 'Escape') closeWalkthrough();
+      if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('wtNextBtn').click();
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        document.getElementById('wtBackBtn').click();
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeWalkthrough();
+      }
     });
 
-    // Show on first visit
+    // Show on first visit (slight delay so page renders first)
     if (!localStorage.getItem('boy_tutorial_done_v1')) {
-      // Small delay so the page renders first
-      setTimeout(openWalkthrough, 400);
+      setTimeout(openWalkthrough, 500);
     }
   }
 
