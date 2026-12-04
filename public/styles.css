@@ -2213,6 +2213,44 @@ html[data-theme="dark"] .wt-overlay {
   color: var(--muted);
 }
 
+.modal-about {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.modal-about-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.modal-about-sep {
+  color: var(--border-strong);
+}
+
+.modal-about-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.modal-about-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .toast {
   position: fixed;
   bottom: 1.25rem;
