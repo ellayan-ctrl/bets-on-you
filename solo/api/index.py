@@ -97,7 +97,12 @@ def read_confidence(payload: dict, lo: float = 0.10, hi: float = 0.99):
 
 @app.get("/")
 def index():
-    return jsonify({"ok": True, "app": "bet-on-you"})
+    # Expose environment for debugging
+    env_keys = ["PATH_INFO", "REQUEST_URI", "RAW_URI", "QUERY_STRING",
+                "HTTP_X_VERCEL_ORIGINAL_PATH", "HTTP_X_NOW_ROUTE_MATCHES",
+                "HTTP_X_FORWARDED_URI", "SERVER_NAME"]
+    debug = {k: request.environ.get(k, "NOT_SET") for k in env_keys}
+    return jsonify({"ok": True, "env": debug})
 
 
 @app.get("/api/health")
