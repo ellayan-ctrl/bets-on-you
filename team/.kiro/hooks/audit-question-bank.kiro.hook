@@ -1,0 +1,7 @@
+{
+  "name": "Audit question bank on save",
+  "description": "Agent prompt hook that audits choice-index balance, qid stability, and public() safety whenever a question bank module is edited.",
+  "event": "PostFileSave",
+  "fileMatch": ["core/modules/*.py"],
+  "prompt": "A question bank file was just saved. Perform the following audit and report any issues found:\n\n1. **Choice-index balance**: For every multiple-choice question bank (trivia, diagnosis), count how many questions have answer_index 0, 1, 2, and 3. Flag if any single index accounts for more than 40% of all questions in that bank.\n\n2. **qid stability**: Check that qids follow the pattern `{module_key}-{index:03d}` and are assigned in stable sequential order from `ordered_questions()`. Flag any qid that does not match this pattern or any gap in the sequence.\n\n3. **public() safety**: Verify that no question's `public()` method returns `answer_index`, `truth`, or `known_outcome`. Check the base `Question.public()` and any overrides.\n\n4. **ForecastQuestion check()**: Verify that `ForecastQuestion.check()` raises `RuntimeError` rather than silently returning True/False.\n\nReport a short summary: 'All checks passed' or a list of specific issues with file and line references."
+}
