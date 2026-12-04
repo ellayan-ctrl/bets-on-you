@@ -3,7 +3,7 @@
 Calibration trainer and multiplayer game built for Kiroween 2024.
 Answer questions, bet your confidence (10–99%), and measure how well
 your stated odds match reality via the Brier score.
-
+ 
 
 
 ## Team
