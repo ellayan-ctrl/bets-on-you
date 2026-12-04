@@ -656,10 +656,30 @@
     loadSoloQuestion();
   }
 
+  function ghostMoodLabel(pct) {
+    if (pct <= 20) return { label: 'spooked', color: '#93C5FD' };
+    if (pct <= 40) return { label: 'unsure', color: '#6EE7B7' };
+    if (pct <= 65) return { label: 'chill', color: '#A3A3A3' };
+    if (pct <= 84) return { label: 'focused', color: '#86EFAC' };
+    return { label: 'sweating', color: '#FCA5A5' };
+  }
+
   function setSoloConfidence(pct) {
     state.solo.confidence = pct;
     document.getElementById('soloConfSlider').value = String(pct);
+    const mood = ghostMoodLabel(pct);
     document.getElementById('soloConfReadout').textContent = `${pct}%`;
+    // Update or create mood chip
+    let moodChip = document.getElementById('soloMoodChip');
+    if (!moodChip) {
+      const row = document.getElementById('soloBetPanel').querySelector('.bet-label-row');
+      moodChip = document.createElement('span');
+      moodChip.id = 'soloMoodChip';
+      moodChip.className = 'ghost-mood-chip';
+      row.insertBefore(moodChip, row.lastElementChild);
+    }
+    moodChip.textContent = mood.label;
+    moodChip.style.setProperty('--chip-color', mood.color);
     document.querySelectorAll('#soloBetPanel .step-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.conf) === pct);
     });
@@ -925,7 +945,19 @@
   function setHuddleConfidence(pct) {
     state.huddle.confidence = pct;
     document.getElementById('huddleConfSlider').value = String(pct);
+    const mood = ghostMoodLabel(pct);
     document.getElementById('huddleConfReadout').textContent = `${pct}%`;
+    // Update or create mood chip
+    let moodChip = document.getElementById('huddleMoodChip');
+    if (!moodChip) {
+      const row = document.getElementById('huddleBetPanel').querySelector('.bet-label-row');
+      moodChip = document.createElement('span');
+      moodChip.id = 'huddleMoodChip';
+      moodChip.className = 'ghost-mood-chip';
+      row.insertBefore(moodChip, row.lastElementChild);
+    }
+    moodChip.textContent = mood.label;
+    moodChip.style.setProperty('--chip-color', mood.color);
     document.querySelectorAll('#huddlePresetRow .step-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.conf) === pct);
     });
@@ -1394,7 +1426,20 @@
   function setChallengeConfidence(pct) {
     state.challenge.confidence = pct;
     document.getElementById('challengeConfSlider').value = String(pct);
+    const mood = ghostMoodLabel(pct);
     document.getElementById('challengeConfReadout').textContent = `${pct}%`;
+    // Update or create mood chip
+    let moodChip = document.getElementById('challengeMoodChip');
+    if (!moodChip) {
+      const betPanel = document.querySelector('#challengePlayCard .bet-section');
+      const row = betPanel.querySelector('.bet-label-row');
+      moodChip = document.createElement('span');
+      moodChip.id = 'challengeMoodChip';
+      moodChip.className = 'ghost-mood-chip';
+      row.insertBefore(moodChip, row.lastElementChild);
+    }
+    moodChip.textContent = mood.label;
+    moodChip.style.setProperty('--chip-color', mood.color);
     document.querySelectorAll('#challengePresetRow .step-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.conf) === pct);
     });
@@ -2160,5 +2205,26 @@
     initSoloMode();
     initTeamMode();
     checkUrlParams();
+    initGhostCursorTrail();
   });
+
+  // -------------------- Ghost Cursor Trail --------------------
+  function initGhostCursorTrail() {
+    let throttle = false;
+    document.addEventListener('mousemove', (e) => {
+      if (throttle) return;
+      throttle = true;
+      setTimeout(() => throttle = false, 100);
+
+      const ghostDot = document.createElement('div');
+      ghostDot.className = 'ghost-cursor-dot';
+      ghostDot.style.left = e.pageX + 'px';
+      ghostDot.style.top = e.pageY + 'px';
+      document.body.appendChild(ghostDot);
+
+      setTimeout(() => {
+        ghostDot.remove();
+      }, 800);
+    });
+  }
 })();
