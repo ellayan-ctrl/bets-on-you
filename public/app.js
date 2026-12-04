@@ -1,0 +1,1583 @@
+/* ==========================================================================
+   Bet on Yourself — Client Application
+   ========================================================================== */
+
+(() => {
+  'use strict';
+
+  const STORAGE_KEYS = {
+    HISTORY: 'boy_history_v1',
+    FORECASTS: 'boy_forecasts_v1',
+    THEME: 'boy_theme_v2',
+    LOCAL_ROOMS: 'boy_rooms_v1',
+    PLAYER_NAME: 'boy_player_name_v1',
+  };
+
+  const PLAYER_COLORS = [
+    '#18181B', '#2563EB', '#15803D', '#B45309',
+    '#9333EA', '#BE123C', '#0F766E', '#4F46E5',
+  ];
+
+  const SVG_ICONS = {
+    check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m8.5 12.5 2.3 2.3 4.7-5"/></svg>',
+    cross: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m15 9-6 6M9 9l6 6"/></svg>',
+    clock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polyline points="12 7.5 12 12 15 13.8"/></svg>',
+  };
+
+  const BINS = [
+    { lo: 0.50, hi: 0.60, label: '50–59%' },
+    { lo: 0.60, hi: 0.70, label: '60–69%' },
+    { lo: 0.70, hi: 0.80, label: '70–79%' },
+    { lo: 0.80, hi: 0.90, label: '80–89%' },
+    { lo: 0.90, hi: 1.001, label: '90–99%' },
+  ];
+
+  const state = {
+    activeView: 'solo',
+    history: loadJSON(STORAGE_KEYS.HISTORY, []),
+    forecasts: loadJSON(STORAGE_KEYS.FORECASTS, []),
+    localRooms: loadJSON(STORAGE_KEYS.LOCAL_ROOMS, {}),
+
+    solo: {
+      module: 'mixed',
+      seenQids: [],
+      question: null,
+      selectedAnswer: null,
+      confidence: 75,
+      resolved: false,
+      loading: false,
+    },
+
+    huddle: {
+      roster: ['Alex', 'Maya'],
+      module: 'mixed',
+      totalRounds: 5,
+      blind: true,
+      active: false,
+      currentRound: 1,
+      seenQids: [],
+      question: null,
+      turnIndex: 0,
+      selectedAnswer: null,
+      confidence: 75,
+      submissions: [],
+      standings: {},
+      crowdRounds: [],
+      revealed: false,
+    },
+
+    challenge: {
+      code: randomLocalCode(),
+      module: 'mixed',
+      rounds: 5,
+      entries: [],
+      deck: [],
+      activeIndex: 0,
+      selectedAnswer: null,
+      confidence: 75,
+      collectedAnswers: [],
+      playerName: localStorage.getItem(STORAGE_KEYS.PLAYER_NAME) || '',
+    },
+  };
+
+  // -------------------- Helpers --------------------
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveJSON(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {
+      // ignore
+    }
+  }
+
+  function randomLocalCode() {
+    const words = ['APEX', 'ORBIT', 'SIGNAL', 'PRISM', 'BAYES', 'SIGMA', 'VECTOR', 'NOVA'];
+    const w = words[Math.floor(Math.random() * words.length)];
+    const n = Math.floor(100 + Math.random() * 900);
+    return `${w}-${n}`;
+  }
+
+  function brierScore(confProb, correct) {
+    const o = correct ? 1.0 : 0.0;
+    return Math.pow(confProb - o, 2);
+  }
+
+  function describeTendency(meanBrier, overconf, count) {
+    if (count < 3 || meanBrier === null) {
+      return {
+        title: 'Warming up',
+        summary: 'Play at least 3 rounds to see how your stated odds compare with reality.',
+      };
+    }
+    const bias = overconf || 0;
+    if (meanBrier <= 0.14 && Math.abs(bias) <= 0.08) {
+      return {
+        title: 'Sharp & calibrated',
+        summary: 'High accuracy paired with well-sized confidence.',
+      };
+    }
+    if (bias > 0.12) {
+      return {
+        title: 'Tends overconfident',
+        summary: 'Your stated probabilities run higher than your actual hit rate.',
+      };
+    }
+    if (bias < -0.12) {
+      return {
+        title: 'Tends cautious',
+        summary: 'You get more answers right than your confidence bets suggest.',
+      };
+    }
+    if (meanBrier <= 0.21) {
+      return {
+        title: 'Well calibrated',
+        summary: 'Your hit rate closely tracks your stated odds across confidence bins.',
+      };
+    }
+    return {
+      title: 'Near baseline',
+      summary: 'Close to the 0.25 coin-flip baseline — bet higher when you know it.',
+    };
+  }
+
+  function computeStats(rounds) {
+    const n = rounds.length;
+    if (!n) {
+      return {
+        count: 0,
+        meanBrier: null,
+        accuracy: null,
+        meanConf: null,
+        overconfidence: null,
+        archetype: describeTendency(null, null, 0),
+        curve: BINS.map((b) => ({
+          label: b.label,
+          n: 0,
+          stated: (b.lo + Math.min(1.0, b.hi)) / 2,
+          actual: null,
+        })),
+        byModule: {},
+      };
+    }
+
+    let sumBrier = 0;
+    let hits = 0;
+    let sumConf = 0;
+    const byModule = {};
+
+    for (const r of rounds) {
+      const b = typeof r.brier === 'number' ? r.brier : brierScore(r.confidence, r.correct);
+      sumBrier += b;
+      if (r.correct) hits += 1;
+      sumConf += r.confidence;
+      const m = r.module || 'trivia';
+      if (!byModule[m]) byModule[m] = { n: 0, hits: 0, sumBrier: 0 };
+      byModule[m].n += 1;
+      if (r.correct) byModule[m].hits += 1;
+      byModule[m].sumBrier += b;
+    }
+
+    const meanBrier = sumBrier / n;
+    const accuracy = hits / n;
+    const meanConf = sumConf / n;
+    const overconfidence = meanConf - accuracy;
+
+    const curve = BINS.map((b) => {
+      const inBin = rounds.filter((r) => r.confidence >= b.lo && r.confidence < b.hi);
+      const midpoint = (b.lo + Math.min(1.0, b.hi)) / 2;
+      if (!inBin.length) {
+        return { label: b.label, n: 0, stated: midpoint, actual: null };
+      }
+      const stated = inBin.reduce((s, r) => s + r.confidence, 0) / inBin.length;
+      const actual = inBin.filter((r) => r.correct).length / inBin.length;
+      return { label: b.label, n: inBin.length, stated, actual };
+    });
+
+    return {
+      count: n,
+      meanBrier,
+      accuracy,
+      meanConf,
+      overconfidence,
+      archetype: describeTendency(meanBrier, overconfidence, n),
+      curve,
+      byModule,
+    };
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+
+  async function apiFetch(url, options = {}) {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  function escapeHTML(str) {
+    const div = document.createElement('div');
+    div.textContent = str == null ? '' : String(str);
+    return div.innerHTML;
+  }
+
+  function prettyTopic(key) {
+    const names = {
+      mixed: 'All topics',
+      trivia: 'Trivia',
+      estimation: 'Estimation',
+      diagnosis: 'Diagnosis',
+      forecasting: 'Forecasting',
+    };
+    return names[key] || key;
+  }
+
+  // -------------------- Navigation & Theme --------------------
+  function switchView(viewName) {
+    state.activeView = viewName;
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.view === viewName);
+    });
+    document.querySelectorAll('.view').forEach((sec) => {
+      sec.classList.toggle('active', sec.id === `view-${viewName}`);
+    });
+    if (viewName === 'stats') renderStatsView();
+    if (viewName === 'forecasts') renderForecastsView();
+  }
+
+  function initTheme() {
+    const saved = localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
+    applyTheme(saved);
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+    });
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    document.getElementById('iconMoon').classList.toggle('hidden', theme === 'dark');
+    document.getElementById('iconSun').classList.toggle('hidden', theme === 'light');
+  }
+
+  function updateGlobalBadges() {
+    const stats = computeStats(state.history);
+    document.getElementById('navBrierBadge').textContent =
+      stats.meanBrier !== null ? stats.meanBrier.toFixed(2) : '—';
+
+    document.getElementById('soloKpiRounds').textContent = String(stats.count);
+    document.getElementById('soloKpiAcc').textContent =
+      stats.accuracy !== null ? `${Math.round(stats.accuracy * 100)}%` : '—';
+    document.getElementById('soloKpiBrier').textContent =
+      stats.meanBrier !== null ? stats.meanBrier.toFixed(3) : '—';
+    document.getElementById('soloKpiRank').textContent = stats.archetype.title;
+
+    const fcBadge = document.getElementById('navForecastCount');
+    fcBadge.textContent = String(state.forecasts.length);
+    fcBadge.classList.toggle('hidden', state.forecasts.length === 0);
+  }
+
+  // -------------------- Shared Answer Inputs --------------------
+  function renderAnswerInputs(container, question, onSelect) {
+    container.innerHTML = '';
+
+    if (question.type === 'ForecastQuestion') {
+      const wrap = document.createElement('div');
+      wrap.className = 'binary-row';
+      [
+        { val: 'yes', label: 'Yes, it will happen', key: 'Y' },
+        { val: 'no', label: "No, it won't happen", key: 'N' },
+      ].forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.dataset.val = opt.val;
+        btn.innerHTML = `<span class="choice-key">${opt.key}</span><span>${escapeHTML(opt.label)}</span>`;
+        btn.addEventListener('click', () => {
+          wrap.querySelectorAll('.choice-btn').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          onSelect(opt.val);
+        });
+        wrap.appendChild(btn);
+      });
+      container.appendChild(wrap);
+      return;
+    }
+
+    if (Array.isArray(question.choices) && question.choices.length > 0) {
+      const list = document.createElement('div');
+      list.className = 'choices-list';
+      question.choices.forEach((choiceText, idx) => {
+        const val = idx + 1;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.dataset.choice = String(val);
+        btn.innerHTML = `<span class="choice-key">${val}</span><span>${escapeHTML(choiceText)}</span>`;
+        btn.addEventListener('click', () => {
+          list.querySelectorAll('.choice-btn').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          onSelect(val);
+        });
+        list.appendChild(btn);
+      });
+      container.appendChild(list);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'estimate-wrap';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.inputMode = 'decimal';
+    input.className = 'numeric-input';
+    input.placeholder = 'Type an estimate (e.g. 206, 8.3, 100k)…';
+    input.addEventListener('input', () => {
+      const v = input.value.trim();
+      onSelect(v.length > 0 ? v : null);
+    });
+    const note = document.createElement('p');
+    note.className = 'helper-note';
+    const tolPct = question.tolerance ? Math.round(question.tolerance * 100) : 15;
+    note.textContent = `Counts as right if within ±${tolPct}% of the true figure.`;
+    wrap.appendChild(input);
+    wrap.appendChild(note);
+    container.appendChild(wrap);
+    setTimeout(() => input.focus(), 30);
+  }
+
+  // -------------------- SOLO PLAY --------------------
+  function initSoloMode() {
+    document.querySelectorAll('.topic-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.topic-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        state.solo.module = pill.dataset.module;
+        loadSoloQuestion();
+      });
+    });
+
+    const slider = document.getElementById('soloConfSlider');
+    slider.addEventListener('input', () => setSoloConfidence(Number(slider.value)));
+
+    document.querySelectorAll('#soloBetPanel .step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setSoloConfidence(Number(btn.dataset.conf)));
+    });
+
+    document.getElementById('soloSkipBtn').addEventListener('click', () => loadSoloQuestion());
+    document.getElementById('soloSubmitBtn').addEventListener('click', submitSoloBet);
+    document.getElementById('soloNextBtn').addEventListener('click', () => loadSoloQuestion());
+
+    setSoloConfidence(75);
+    loadSoloQuestion();
+  }
+
+  function setSoloConfidence(pct) {
+    state.solo.confidence = pct;
+    document.getElementById('soloConfSlider').value = String(pct);
+    document.getElementById('soloConfReadout').textContent = `${pct}%`;
+    document.querySelectorAll('#soloBetPanel .step-btn').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.conf) === pct);
+    });
+    const p = pct / 100;
+    document.getElementById('soloPreviewRight').textContent = brierScore(p, true).toFixed(2);
+    document.getElementById('soloPreviewWrong').textContent = brierScore(p, false).toFixed(2);
+  }
+
+  async function loadSoloQuestion() {
+    if (state.solo.loading) return;
+    state.solo.loading = true;
+    state.solo.resolved = false;
+    state.solo.selectedAnswer = null;
+
+    document.getElementById('soloSubmitBtn').disabled = true;
+    document.getElementById('soloBetPanel').classList.remove('hidden');
+    document.getElementById('soloResolutionPanel').classList.add('hidden');
+    document.getElementById('soloQPrompt').textContent = 'Loading question…';
+
+    try {
+      const excludeParam = state.solo.seenQids.slice(-30).join(',');
+      const q = await apiFetch(
+        `/api/question?module=${encodeURIComponent(state.solo.module)}&exclude=${encodeURIComponent(excludeParam)}`
+      );
+      state.solo.question = q;
+      state.solo.seenQids.push(q.qid);
+
+      document.getElementById('soloQModule').textContent = prettyTopic(q.module || state.solo.module);
+      document.getElementById('soloQPrompt').textContent = q.clean_prompt || q.prompt;
+      document.getElementById('soloDomainPrompt').textContent =
+        q.domain_prompt || 'How sure are you?';
+
+      const tolEl = document.getElementById('soloQTolerance');
+      if (q.tolerance) {
+        tolEl.textContent = `±${Math.round(q.tolerance * 100)}% margin`;
+        tolEl.classList.remove('hidden');
+      } else {
+        tolEl.classList.add('hidden');
+      }
+
+      const resEl = document.getElementById('soloQResolveBy');
+      if (q.resolve_by) {
+        resEl.textContent = `By ${q.resolve_by}`;
+        resEl.classList.remove('hidden');
+      } else {
+        resEl.classList.add('hidden');
+      }
+
+      document.getElementById('soloSubmitLabel').textContent =
+        q.type === 'ForecastQuestion' ? 'Save forecast' : 'Lock in bet';
+
+      const submitBtn = document.getElementById('soloSubmitBtn');
+      renderAnswerInputs(document.getElementById('soloAnswerZone'), q, (ans) => {
+        state.solo.selectedAnswer = ans;
+        submitBtn.disabled = ans === null || ans === '';
+      });
+    } catch (err) {
+      document.getElementById('soloQPrompt').textContent = `Unable to load question (${err.message}).`;
+    } finally {
+      state.solo.loading = false;
+    }
+  }
+
+  async function submitSoloBet() {
+    const q = state.solo.question;
+    if (!q || state.solo.selectedAnswer === null || state.solo.resolved) return;
+
+    const confProb = state.solo.confidence / 100;
+
+    if (q.type === 'ForecastQuestion') {
+      const predYes = state.solo.selectedAnswer === 'yes';
+      const item = {
+        id: `fc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        qid: q.qid,
+        prompt: q.prompt,
+        resolve_by: q.resolve_by || 'Future',
+        prediction: predYes,
+        confidence: confProb,
+      };
+      state.forecasts.unshift(item);
+      saveJSON(STORAGE_KEYS.FORECASTS, state.forecasts);
+      updateGlobalBadges();
+
+      state.solo.resolved = true;
+      document.getElementById('soloBetPanel').classList.add('hidden');
+      const resPanel = document.getElementById('soloResolutionPanel');
+      resPanel.classList.remove('hidden');
+
+      const banner = document.getElementById('soloVerdictBanner');
+      banner.className = 'result-banner pending';
+      document.getElementById('soloVerdictIcon').innerHTML = SVG_ICONS.clock;
+      document.getElementById('soloVerdictTag').textContent = 'Forecast saved';
+      document.getElementById('soloVerdictHeadline').textContent =
+        `${predYes ? 'Yes' : 'No'} at ${state.solo.confidence}% confidence`;
+      document.getElementById('soloRoundBrier').textContent = 'Pending';
+      document.getElementById('soloRefAnswer').textContent = `Resolves ${item.resolve_by}`;
+      document.getElementById('soloExplanation').textContent =
+        'Mark the outcome in the Forecasts tab once it happens to score this round.';
+      return;
+    }
+
+    try {
+      document.getElementById('soloSubmitBtn').disabled = true;
+      const scored = await apiFetch('/api/score', {
+        method: 'POST',
+        body: JSON.stringify({
+          qid: q.qid,
+          answer: state.solo.selectedAnswer,
+          confidence: confProb,
+        }),
+      });
+
+      state.solo.resolved = true;
+      state.history.push({
+        qid: q.qid,
+        prompt: q.clean_prompt || q.prompt,
+        module: scored.module,
+        confidence: scored.confidence,
+        correct: scored.correct,
+        brier: scored.brier,
+        ts: Date.now(),
+      });
+      saveJSON(STORAGE_KEYS.HISTORY, state.history);
+      updateGlobalBadges();
+
+      document.querySelectorAll('#soloAnswerZone .choice-btn').forEach((btn) => {
+        btn.disabled = true;
+        const txt = btn.querySelector('span:last-child').textContent;
+        if (txt === scored.reference_answer) {
+          btn.classList.add('correct-choice');
+        } else if (btn.classList.contains('selected') && !scored.correct) {
+          btn.classList.add('wrong-choice');
+        }
+      });
+      const numInput = document.querySelector('#soloAnswerZone .numeric-input');
+      if (numInput) numInput.disabled = true;
+
+      document.getElementById('soloBetPanel').classList.add('hidden');
+      document.getElementById('soloResolutionPanel').classList.remove('hidden');
+
+      const banner = document.getElementById('soloVerdictBanner');
+      banner.className = `result-banner ${scored.correct ? 'win' : 'loss'}`;
+      document.getElementById('soloVerdictIcon').innerHTML = scored.correct ? SVG_ICONS.check : SVG_ICONS.cross;
+      document.getElementById('soloVerdictTag').textContent = scored.correct ? 'Correct' : 'Incorrect';
+      document.getElementById('soloVerdictHeadline').textContent =
+        `You bet ${state.solo.confidence}% on ${scored.formatted_answer}`;
+      document.getElementById('soloRoundBrier').textContent = scored.brier.toFixed(3);
+      document.getElementById('soloRefAnswer').textContent = scored.reference_answer;
+      document.getElementById('soloExplanation').textContent = scored.explanation || '';
+    } catch (err) {
+      showToast(err.message);
+      document.getElementById('soloSubmitBtn').disabled = false;
+    }
+  }
+
+  // -------------------- TEAM MODE --------------------
+  function initTeamMode() {
+    document.querySelectorAll('.switch-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.switch-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const mode = btn.dataset.teammode;
+        document.getElementById('teamHuddleContainer').classList.toggle('hidden', mode !== 'huddle');
+        document.getElementById('teamChallengeContainer').classList.toggle('hidden', mode !== 'challenge');
+      });
+    });
+
+    renderHuddleRoster();
+
+    const addPlayer = () => {
+      const inp = document.getElementById('huddlePlayerInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      if (state.huddle.roster.length >= 8) {
+        showToast('Up to 8 players supported.');
+        return;
+      }
+      if (state.huddle.roster.some((p) => p.toLowerCase() === name.toLowerCase())) {
+        showToast('Name already added.');
+        return;
+      }
+      state.huddle.roster.push(name);
+      inp.value = '';
+      renderHuddleRoster();
+    };
+
+    document.getElementById('huddleAddPlayerBtn').addEventListener('click', addPlayer);
+    document.getElementById('huddlePlayerInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addPlayer();
+      }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.preset;
+        if (p === 'duel') state.huddle.roster = ['Team A', 'Team B'];
+        if (p === 'trio') state.huddle.roster = ['Alex', 'Maya', 'Sam'];
+        if (p === 'squad') state.huddle.roster = ['Alex', 'Maya', 'Sam', 'Jordan'];
+        renderHuddleRoster();
+      });
+    });
+
+    document.getElementById('huddleStartBtn').addEventListener('click', startHuddleMatch);
+    document.getElementById('huddleEndEarlyBtn').addEventListener('click', showHuddleSummary);
+    document.getElementById('huddleRematchBtn').addEventListener('click', startHuddleMatch);
+    document.getElementById('huddleNewSetupBtn').addEventListener('click', () => {
+      state.huddle.active = false;
+      document.getElementById('huddleSummaryCard').classList.add('hidden');
+      document.getElementById('huddleMatchArea').classList.add('hidden');
+      document.getElementById('huddleSetupCard').classList.remove('hidden');
+    });
+
+    const hSlider = document.getElementById('huddleConfSlider');
+    hSlider.addEventListener('input', () => setHuddleConfidence(Number(hSlider.value)));
+    document.querySelectorAll('#huddlePresetRow .step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setHuddleConfidence(Number(btn.dataset.conf)));
+    });
+    document.getElementById('huddleLockBtn').addEventListener('click', lockHuddleTurn);
+    document.getElementById('huddleNextRoundBtn').addEventListener('click', advanceHuddleRound);
+
+    initRemoteChallenge();
+  }
+
+  function renderHuddleRoster() {
+    const wrap = document.getElementById('huddleRosterList');
+    wrap.innerHTML = '';
+    state.huddle.roster.forEach((name, idx) => {
+      const tag = document.createElement('span');
+      tag.className = 'roster-tag';
+      const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
+      tag.innerHTML = `
+        <span class="dot" style="background:${color}"></span>
+        <span>${escapeHTML(name)}</span>
+        ${state.huddle.roster.length > 2 ? `<button type="button" class="tag-remove" aria-label="Remove ${escapeHTML(name)}">&times;</button>` : ''}
+      `;
+      const rm = tag.querySelector('.tag-remove');
+      if (rm) {
+        rm.addEventListener('click', () => {
+          state.huddle.roster.splice(idx, 1);
+          renderHuddleRoster();
+        });
+      }
+      wrap.appendChild(tag);
+    });
+  }
+
+  function setHuddleConfidence(pct) {
+    state.huddle.confidence = pct;
+    document.getElementById('huddleConfSlider').value = String(pct);
+    document.getElementById('huddleConfReadout').textContent = `${pct}%`;
+    document.querySelectorAll('#huddlePresetRow .step-btn').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.conf) === pct);
+    });
+  }
+
+  async function startHuddleMatch() {
+    if (state.huddle.roster.length < 2) {
+      showToast('Add at least 2 players to start.');
+      return;
+    }
+    state.huddle.module = document.getElementById('huddleModuleSelect').value;
+    state.huddle.totalRounds = Number(document.getElementById('huddleRoundsSelect').value) || 5;
+    state.huddle.blind = document.getElementById('huddleBlindToggle').checked;
+    state.huddle.active = true;
+    state.huddle.currentRound = 1;
+    state.huddle.seenQids = [];
+    state.huddle.standings = {};
+    state.huddle.roster.forEach((p) => {
+      state.huddle.standings[p] = { rounds: [] };
+    });
+    state.huddle.crowdRounds = [];
+
+    document.getElementById('huddleSetupCard').classList.add('hidden');
+    document.getElementById('huddleSummaryCard').classList.add('hidden');
+    document.getElementById('huddleMatchArea').classList.remove('hidden');
+
+    renderHuddleStandings();
+    await loadHuddleQuestion();
+  }
+
+  async function loadHuddleQuestion() {
+    state.huddle.turnIndex = 0;
+    state.huddle.submissions = [];
+    state.huddle.revealed = false;
+
+    document.getElementById('huddleRoundPill').textContent =
+      `Round ${state.huddle.currentRound} / ${state.huddle.totalRounds}`;
+    document.getElementById('huddleRevealPanel').classList.add('hidden');
+    document.getElementById('huddleTurnBanner').classList.remove('hidden');
+    document.getElementById('huddleAnswerZone').classList.remove('hidden');
+    document.getElementById('huddleBetPanel').classList.remove('hidden');
+
+    try {
+      const excl = state.huddle.seenQids.join(',');
+      const q = await apiFetch(
+        `/api/question?module=${encodeURIComponent(state.huddle.module)}&exclude=${encodeURIComponent(excl)}`
+      );
+      state.huddle.question = q;
+      state.huddle.seenQids.push(q.qid);
+
+      document.getElementById('huddleQModule').textContent = prettyTopic(q.module || state.huddle.module);
+      document.getElementById('huddleQPrompt').textContent = q.clean_prompt || q.prompt;
+      document.getElementById('huddleDomainPrompt').textContent = q.domain_prompt || 'Confidence';
+
+      const tolEl = document.getElementById('huddleQTolerance');
+      if (q.tolerance) {
+        tolEl.textContent = `±${Math.round(q.tolerance * 100)}% margin`;
+        tolEl.classList.remove('hidden');
+      } else {
+        tolEl.classList.add('hidden');
+      }
+
+      prepareHuddleTurnUI();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  function prepareHuddleTurnUI() {
+    const idx = state.huddle.turnIndex;
+    const player = state.huddle.roster[idx];
+    const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
+
+    state.huddle.selectedAnswer = null;
+    setHuddleConfidence(75);
+    const lockBtn = document.getElementById('huddleLockBtn');
+    lockBtn.disabled = true;
+    lockBtn.textContent =
+      idx + 1 < state.huddle.roster.length ? `Lock in (${player})` : 'Lock in & reveal';
+
+    document.getElementById('huddleActiveDot').style.background = color;
+    document.getElementById('huddleActivePlayerName').textContent =
+      `${player}'s turn (${idx + 1} of ${state.huddle.roster.length})`;
+    document.getElementById('huddleBlindHint').textContent = state.huddle.blind
+      ? 'Selection clears for the next player'
+      : 'Open discussion mode';
+
+    document.getElementById('huddleTurnDots').innerHTML = state.huddle.roster
+      .map((_, i) => {
+        const cls = i < idx ? 'done' : i === idx ? 'current' : '';
+        return `<span class="step-dot ${cls}"></span>`;
+      })
+      .join('');
+
+    renderAnswerInputs(document.getElementById('huddleAnswerZone'), state.huddle.question, (ans) => {
+      state.huddle.selectedAnswer = ans;
+      lockBtn.disabled = ans === null || ans === '';
+    });
+  }
+
+  async function lockHuddleTurn() {
+    if (state.huddle.selectedAnswer === null) return;
+    const player = state.huddle.roster[state.huddle.turnIndex];
+    state.huddle.submissions.push({
+      player,
+      answer: state.huddle.selectedAnswer,
+      confidence: state.huddle.confidence / 100,
+    });
+
+    if (state.huddle.turnIndex + 1 < state.huddle.roster.length) {
+      state.huddle.turnIndex += 1;
+      prepareHuddleTurnUI();
+      return;
+    }
+
+    document.getElementById('huddleLockBtn').disabled = true;
+    try {
+      const outcome = await apiFetch('/api/team/score-round', {
+        method: 'POST',
+        body: JSON.stringify({
+          qid: state.huddle.question.qid,
+          submissions: state.huddle.submissions,
+        }),
+      });
+      renderHuddleReveal(outcome);
+    } catch (err) {
+      showToast(err.message);
+      document.getElementById('huddleLockBtn').disabled = false;
+    }
+  }
+
+  function renderHuddleReveal(outcome) {
+    state.huddle.revealed = true;
+
+    outcome.players.forEach((pr) => {
+      if (!state.huddle.standings[pr.player]) state.huddle.standings[pr.player] = { rounds: [] };
+      state.huddle.standings[pr.player].rounds.push({
+        confidence: pr.confidence,
+        correct: pr.correct,
+        brier: pr.brier,
+      });
+    });
+
+    state.huddle.crowdRounds.push({
+      confidence: outcome.crowd.confidence,
+      correct: outcome.crowd.correct,
+      brier: outcome.crowd.brier,
+    });
+
+    document.getElementById('huddleTurnBanner').classList.add('hidden');
+    document.getElementById('huddleAnswerZone').classList.add('hidden');
+    document.getElementById('huddleBetPanel').classList.add('hidden');
+    document.getElementById('huddleRevealPanel').classList.remove('hidden');
+
+    document.getElementById('huddleRefAnswer').textContent = outcome.reference_answer;
+    document.getElementById('huddleExplanation').textContent = outcome.explanation || '';
+
+    const c = outcome.crowd;
+    document.getElementById('huddleCrowdHeadline').textContent =
+      `Group consensus: ${c.formatted_answer} (${Math.round(c.confidence * 100)}%)`;
+    document.getElementById('huddleCrowdBrier').textContent = `Brier ${c.brier.toFixed(3)}`;
+    const adv = c.advantage;
+    document.getElementById('huddleCrowdDetail').textContent =
+      adv >= 0
+        ? `Pooled picks beat the individual average (${outcome.mean_individual_brier.toFixed(3)}) by ${adv.toFixed(3)}.`
+        : `Individual average (${outcome.mean_individual_brier.toFixed(3)}) edged out the group pool by ${Math.abs(adv).toFixed(3)}.`;
+
+    document.getElementById('huddlePlayerResults').innerHTML = outcome.players
+      .map((pr) => {
+        const isBest = outcome.mvp_players.includes(pr.player);
+        const idx = state.huddle.roster.indexOf(pr.player);
+        const color = PLAYER_COLORS[(idx >= 0 ? idx : 0) % PLAYER_COLORS.length];
+        return `
+          <div class="p-card ${isBest ? 'best' : ''}">
+            <div class="p-card-head">
+              <span><span class="dot" style="background:${color}"></span> ${escapeHTML(pr.player)}</span>
+              ${isBest ? '<span class="best-pill">Best</span>' : ''}
+            </div>
+            <div style="color:var(--muted)">${escapeHTML(pr.formatted_answer)} &middot; ${Math.round(pr.confidence * 100)}%</div>
+            <div class="mono" style="margin-top:0.2rem;color:${pr.correct ? 'var(--green)' : 'var(--red)'}">
+              ${pr.correct ? 'Right' : 'Wrong'} &middot; ${pr.brier.toFixed(3)}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    document.getElementById('huddleNextRoundBtn').textContent =
+      state.huddle.currentRound >= state.huddle.totalRounds
+        ? 'See final standings →'
+        : `Round ${state.huddle.currentRound + 1} →`;
+
+    renderHuddleStandings();
+  }
+
+  function getSortedHuddleBoard() {
+    return state.huddle.roster
+      .map((name, idx) => {
+        const rs = state.huddle.standings[name]?.rounds || [];
+        const st = computeStats(rs);
+        return {
+          name,
+          color: PLAYER_COLORS[idx % PLAYER_COLORS.length],
+          rounds: st.count,
+          meanBrier: st.meanBrier,
+          accuracy: st.accuracy,
+          archetype: st.archetype,
+        };
+      })
+      .sort((a, b) => {
+        if (a.meanBrier === null && b.meanBrier === null) return 0;
+        if (a.meanBrier === null) return 1;
+        if (b.meanBrier === null) return -1;
+        return a.meanBrier - b.meanBrier;
+      });
+  }
+
+  function renderHuddleStandings() {
+    const board = getSortedHuddleBoard();
+    document.getElementById('huddleStandingsList').innerHTML = board
+      .map(
+        (row, i) => `
+        <div class="table-row">
+          <div>
+            <span class="rank-num mono">${i + 1}.</span>
+            <span class="dot" style="background:${row.color}"></span>
+            <strong>${escapeHTML(row.name)}</strong>
+          </div>
+          <span class="mono">${row.meanBrier !== null ? row.meanBrier.toFixed(3) : '—'}</span>
+        </div>
+      `
+      )
+      .join('');
+
+    const crowdSt = computeStats(state.huddle.crowdRounds);
+    document.getElementById('huddleCrowdMeanBrier').textContent =
+      crowdSt.meanBrier !== null ? crowdSt.meanBrier.toFixed(3) : '—';
+  }
+
+  function advanceHuddleRound() {
+    if (state.huddle.currentRound >= state.huddle.totalRounds) {
+      showHuddleSummary();
+      return;
+    }
+    state.huddle.currentRound += 1;
+    loadHuddleQuestion();
+  }
+
+  function showHuddleSummary() {
+    document.getElementById('huddleMatchArea').classList.add('hidden');
+    document.getElementById('huddleSummaryCard').classList.remove('hidden');
+
+    const board = getSortedHuddleBoard();
+    const winner = board[0];
+    const crowdSt = computeStats(state.huddle.crowdRounds);
+
+    document.getElementById('huddleWinnerHeadline').textContent =
+      winner && winner.meanBrier !== null
+        ? `${winner.name} wins (${winner.meanBrier.toFixed(3)} mean Brier)`
+        : 'Match finished';
+
+    if (crowdSt.meanBrier !== null && winner && winner.meanBrier !== null) {
+      document.getElementById('huddleCrowdComparisonText').textContent =
+        crowdSt.meanBrier < winner.meanBrier
+          ? `Group consensus (${crowdSt.meanBrier.toFixed(3)}) beat every individual player.`
+          : `${winner.name} also beat the pooled group consensus (${crowdSt.meanBrier.toFixed(3)}).`;
+    } else {
+      document.getElementById('huddleCrowdComparisonText').textContent = '';
+    }
+
+    document.getElementById('huddlePodiumGrid').innerHTML = board
+      .map(
+        (row, i) => `
+        <div class="podium-item ${i === 0 ? 'winner' : ''}">
+          <div class="label">${i === 0 ? '1st place' : `#${i + 1}`}</div>
+          <div style="font-weight:600;font-size:1rem;margin-bottom:0.25rem">${escapeHTML(row.name)}</div>
+          <div class="metric-num mono">${row.meanBrier !== null ? row.meanBrier.toFixed(3) : '—'}</div>
+          <div class="metric-note">${row.accuracy !== null ? Math.round(row.accuracy * 100) + '% accuracy' : '—'} &middot; ${escapeHTML(row.archetype.title)}</div>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  // -------------------- INVITE LINK (REMOTE CHALLENGE) --------------------
+  function initRemoteChallenge() {
+    const playerInput = document.getElementById('challengePlayerName');
+    playerInput.value = state.challenge.playerName;
+    playerInput.addEventListener('input', () => {
+      state.challenge.playerName = playerInput.value.trim();
+      localStorage.setItem(STORAGE_KEYS.PLAYER_NAME, state.challenge.playerName);
+    });
+
+    document.getElementById('challengeNewCodeBtn').addEventListener('click', () => {
+      state.challenge.code = randomLocalCode();
+      document.getElementById('challengeJoinCodeInput').value = '';
+      syncChallengeShareUI();
+      refreshChallengeRoom();
+    });
+
+    document.getElementById('challengeModuleSelect').addEventListener('change', (e) => {
+      state.challenge.module = e.target.value;
+      syncChallengeShareUI();
+    });
+
+    document.getElementById('challengeRoundsSelect').addEventListener('change', (e) => {
+      state.challenge.rounds = Number(e.target.value);
+      syncChallengeShareUI();
+    });
+
+    document.getElementById('challengeJoinCodeInput').addEventListener('input', (e) => {
+      const custom = e.target.value.trim().toUpperCase();
+      if (custom) {
+        state.challenge.code = custom;
+        syncChallengeShareUI();
+      }
+    });
+
+    document.getElementById('challengeCopyLinkBtn').addEventListener('click', () => {
+      copyText(document.getElementById('challengeShareUrl').value, 'Invite link copied');
+    });
+
+    document.getElementById('challengeRefreshLbBtn').addEventListener('click', refreshChallengeRoom);
+    document.getElementById('challengePlayBtn').addEventListener('click', startChallengeRun);
+    document.getElementById('challengeAbortBtn').addEventListener('click', () => {
+      document.getElementById('challengePlayCard').classList.add('hidden');
+      document.getElementById('challengeLobbyCard').classList.remove('hidden');
+    });
+
+    const cSlider = document.getElementById('challengeConfSlider');
+    cSlider.addEventListener('input', () => setChallengeConfidence(Number(cSlider.value)));
+    document.querySelectorAll('#challengePresetRow .step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setChallengeConfidence(Number(btn.dataset.conf)));
+    });
+    document.getElementById('challengeLockNextBtn').addEventListener('click', lockChallengeStep);
+
+    document.getElementById('challengeCopyResultBtn').addEventListener('click', () => {
+      copyText(document.getElementById('challengeResultShareUrl').value, 'Score link copied');
+    });
+
+    document.getElementById('challengeImportBtn').addEventListener('click', () => {
+      importScoreTokenFromInput('challengeImportInput');
+    });
+    document.getElementById('challengeResultImportBtn').addEventListener('click', () => {
+      importScoreTokenFromInput('challengeResultImportInput');
+    });
+
+    document.getElementById('challengeBackLobbyBtn').addEventListener('click', () => {
+      document.getElementById('challengeResultsCard').classList.add('hidden');
+      document.getElementById('challengeLobbyCard').classList.remove('hidden');
+      refreshChallengeRoom();
+    });
+
+    syncChallengeShareUI();
+  }
+
+  function buildChallengeUrl(code, mod, rounds, resultToken = '') {
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('challenge', code);
+    url.searchParams.set('module', mod);
+    url.searchParams.set('rounds', String(rounds));
+    if (resultToken) url.searchParams.set('result', resultToken);
+    return url.toString();
+  }
+
+  function syncChallengeShareUI() {
+    document.getElementById('challengeCodeDisplay').textContent = state.challenge.code;
+    document.getElementById('challengeModuleSelect').value = state.challenge.module;
+    document.getElementById('challengeRoundsSelect').value = String(state.challenge.rounds);
+    document.getElementById('challengeShareUrl').value = buildChallengeUrl(
+      state.challenge.code,
+      state.challenge.module,
+      state.challenge.rounds
+    );
+    renderRoomLeaderboard(
+      mergeRoomEntries(state.challenge.code, state.challenge.entries),
+      document.getElementById('challengeLobbyBoard')
+    );
+  }
+
+  function mergeRoomEntries(code, serverEntries) {
+    const localList = state.localRooms[code] || [];
+    const map = new Map();
+    [...localList, ...(serverEntries || [])].forEach((e) => {
+      if (e && e.player) map.set(e.player.toLowerCase(), e);
+    });
+    const combined = Array.from(map.values());
+    combined.sort((a, b) => a.mean_brier - b.mean_brier);
+    state.localRooms[code] = combined;
+    saveJSON(STORAGE_KEYS.LOCAL_ROOMS, state.localRooms);
+    return combined;
+  }
+
+  function renderRoomLeaderboard(entries, container) {
+    if (!entries.length) {
+      container.innerHTML = `<p class="helper-note">No scores recorded in ${escapeHTML(state.challenge.code)} yet.</p>`;
+      return;
+    }
+    container.innerHTML = entries
+      .map(
+        (e, i) => `
+        <div class="table-row">
+          <div>
+            <span class="rank-num mono">${i + 1}.</span>
+            <strong>${escapeHTML(e.player)}</strong>
+            <span class="muted-inline">(${Math.round(e.accuracy * 100)}%)</span>
+          </div>
+          <span class="mono">${Number(e.mean_brier).toFixed(3)}</span>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  async function refreshChallengeRoom() {
+    try {
+      const data = await apiFetch(
+        `/api/team/challenge?code=${encodeURIComponent(state.challenge.code)}&module=${encodeURIComponent(state.challenge.module)}&rounds=${state.challenge.rounds}`
+      );
+      state.challenge.entries = data.entries || [];
+      const merged = mergeRoomEntries(state.challenge.code, state.challenge.entries);
+      renderRoomLeaderboard(merged, document.getElementById('challengeLobbyBoard'));
+      renderRoomLeaderboard(merged, document.getElementById('challengeFinalBoard'));
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function startChallengeRun() {
+    const name = document.getElementById('challengePlayerName').value.trim();
+    if (!name) {
+      showToast('Enter your name first.');
+      document.getElementById('challengePlayerName').focus();
+      return;
+    }
+    state.challenge.playerName = name;
+    localStorage.setItem(STORAGE_KEYS.PLAYER_NAME, name);
+
+    try {
+      const data = await apiFetch('/api/team/challenge', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: state.challenge.code,
+          module: state.challenge.module,
+          rounds: state.challenge.rounds,
+        }),
+      });
+      state.challenge.code = data.code;
+      state.challenge.deck = data.deck;
+      state.challenge.entries = data.entries || [];
+      state.challenge.activeIndex = 0;
+      state.challenge.collectedAnswers = [];
+      syncChallengeShareUI();
+
+      document.getElementById('challengeLobbyCard').classList.add('hidden');
+      document.getElementById('challengeResultsCard').classList.add('hidden');
+      document.getElementById('challengePlayCard').classList.remove('hidden');
+
+      renderChallengeQuestion();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  function setChallengeConfidence(pct) {
+    state.challenge.confidence = pct;
+    document.getElementById('challengeConfSlider').value = String(pct);
+    document.getElementById('challengeConfReadout').textContent = `${pct}%`;
+    document.querySelectorAll('#challengePresetRow .step-btn').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.conf) === pct);
+    });
+  }
+
+  function renderChallengeQuestion() {
+    const idx = state.challenge.activeIndex;
+    const q = state.challenge.deck[idx];
+    state.challenge.selectedAnswer = null;
+    setChallengeConfidence(75);
+
+    document.getElementById('challengeActiveMeta').textContent =
+      `${state.challenge.code} · ${idx + 1}/${state.challenge.deck.length}`;
+    document.getElementById('challengeActiveModule').textContent = prettyTopic(q.module || 'mixed');
+    document.getElementById('challengeQPrompt').textContent = q.clean_prompt || q.prompt;
+    document.getElementById('challengeDomainPrompt').textContent = q.domain_prompt || 'Confidence';
+
+    const lockBtn = document.getElementById('challengeLockNextBtn');
+    lockBtn.disabled = true;
+    lockBtn.textContent = idx + 1 < state.challenge.deck.length ? 'Next question →' : 'Finish & score →';
+
+    renderAnswerInputs(document.getElementById('challengeAnswerZone'), q, (ans) => {
+      state.challenge.selectedAnswer = ans;
+      lockBtn.disabled = ans === null || ans === '';
+    });
+  }
+
+  async function lockChallengeStep() {
+    if (state.challenge.selectedAnswer === null) return;
+    const q = state.challenge.deck[state.challenge.activeIndex];
+    state.challenge.collectedAnswers.push({
+      qid: q.qid,
+      answer: state.challenge.selectedAnswer,
+      confidence: state.challenge.confidence / 100,
+    });
+
+    if (state.challenge.activeIndex + 1 < state.challenge.deck.length) {
+      state.challenge.activeIndex += 1;
+      renderChallengeQuestion();
+      return;
+    }
+
+    document.getElementById('challengeLockNextBtn').disabled = true;
+    try {
+      const res = await apiFetch('/api/team/challenge/submit', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: state.challenge.code,
+          module: state.challenge.module,
+          rounds: state.challenge.deck.length,
+          player: state.challenge.playerName,
+          answers: state.challenge.collectedAnswers,
+        }),
+      });
+
+      (res.scored_rounds || []).forEach((sr) => {
+        state.history.push({
+          qid: sr.qid,
+          prompt: sr.prompt,
+          module: sr.module,
+          confidence: sr.confidence,
+          correct: sr.correct,
+          brier: sr.brier,
+          ts: Date.now(),
+        });
+      });
+      saveJSON(STORAGE_KEYS.HISTORY, state.history);
+      updateGlobalBadges();
+
+      document.getElementById('challengePlayCard').classList.add('hidden');
+      document.getElementById('challengeResultsCard').classList.remove('hidden');
+
+      document.getElementById('challengeResultRoomPill').textContent = state.challenge.code;
+      document.getElementById('challengeResultHeadline').textContent =
+        `${res.entry.player}: ${res.entry.mean_brier.toFixed(3)} mean Brier (${Math.round(res.entry.accuracy * 100)}% accuracy)`;
+
+      document.getElementById('challengeResultShareUrl').value = buildChallengeUrl(
+        state.challenge.code,
+        state.challenge.module,
+        state.challenge.deck.length,
+        res.share_token
+      );
+
+      const merged = mergeRoomEntries(state.challenge.code, [res.entry, ...(res.entries || [])]);
+      renderRoomLeaderboard(merged, document.getElementById('challengeFinalBoard'));
+
+      document.getElementById('challengeBreakdownList').innerHTML = (res.scored_rounds || [])
+        .map(
+          (sr, i) => `
+          <div class="breakdown-row">
+            <div class="row-between" style="font-weight:500">
+              <span>${i + 1}. ${sr.correct ? 'Right' : 'Wrong'}</span>
+              <span class="mono" style="color:${sr.correct ? 'var(--green)' : 'var(--red)'}">${sr.brier.toFixed(3)}</span>
+            </div>
+            <div style="color:var(--muted);margin-top:0.15rem">${escapeHTML(sr.prompt)}</div>
+            <div style="margin-top:0.2rem;font-size:0.78rem;color:var(--ink-soft)">
+              Picked ${escapeHTML(sr.formatted_answer)} (${Math.round(sr.confidence * 100)}%) &middot; Answer: ${escapeHTML(sr.reference_answer)}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    } catch (err) {
+      showToast(err.message);
+      document.getElementById('challengeLockNextBtn').disabled = false;
+    }
+  }
+
+  function extractToken(rawInput) {
+    const trimmed = rawInput.trim();
+    if (!trimmed) return '';
+    try {
+      const u = new URL(trimmed);
+      return u.searchParams.get('result') || trimmed;
+    } catch {
+      return trimmed;
+    }
+  }
+
+  async function importScoreTokenFromInput(inputId) {
+    const inp = document.getElementById(inputId);
+    const token = extractToken(inp.value);
+    if (!token) return;
+    await importScoreToken(token);
+    inp.value = '';
+  }
+
+  async function importScoreToken(token) {
+    try {
+      const res = await apiFetch('/api/team/challenge/import', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      });
+      state.challenge.code = res.entry.code;
+      state.challenge.module = res.entry.module;
+      state.challenge.rounds = res.entry.rounds;
+      const merged = mergeRoomEntries(res.entry.code, [res.entry, ...(res.entries || [])]);
+      syncChallengeShareUI();
+      renderRoomLeaderboard(merged, document.getElementById('challengeFinalBoard'));
+      showToast(`Added ${res.entry.player}'s score (${res.entry.mean_brier.toFixed(3)})`);
+    } catch (err) {
+      showToast(`Could not import score: ${err.message}`);
+    }
+  }
+
+  function copyText(text, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(msg));
+    } else {
+      showToast(msg);
+    }
+  }
+
+  // -------------------- CALIBRATION STATS VIEW --------------------
+  function renderStatsView() {
+    const stats = computeStats(state.history);
+    document.getElementById('statMeanBrier').textContent =
+      stats.meanBrier !== null ? stats.meanBrier.toFixed(3) : '—';
+    document.getElementById('statAccuracy').textContent =
+      stats.accuracy !== null ? `${Math.round(stats.accuracy * 100)}%` : '—';
+    document.getElementById('statRoundsSub').textContent =
+      `${stats.count} round${stats.count === 1 ? '' : 's'}`;
+
+    if (stats.overconfidence !== null) {
+      const pct = Math.round(stats.overconfidence * 100);
+      document.getElementById('statBias').textContent = pct > 0 ? `+${pct}%` : `${pct}%`;
+      document.getElementById('statBiasSub').textContent =
+        pct > 4 ? 'Slightly overconfident' : pct < -4 ? 'Slightly cautious' : 'On target';
+    } else {
+      document.getElementById('statBias').textContent = '—';
+      document.getElementById('statBiasSub').textContent = 'Stated minus actual';
+    }
+
+    document.getElementById('statArchetypeTitle').textContent = stats.archetype.title;
+    document.getElementById('statArchetypeDesc').textContent = stats.archetype.summary;
+
+    renderCalibrationSVG(stats.curve);
+
+    const modList = document.getElementById('moduleBreakdownList');
+    const modKeys = Object.keys(stats.byModule);
+    if (!modKeys.length) {
+      modList.innerHTML = '<p class="helper-note">No rounds answered yet.</p>';
+    } else {
+      modList.innerHTML = modKeys
+        .sort()
+        .map((m) => {
+          const d = stats.byModule[m];
+          const acc = Math.round((d.hits / d.n) * 100);
+          const mb = (d.sumBrier / d.n).toFixed(3);
+          return `
+            <div class="table-row">
+              <div>
+                <strong>${escapeHTML(prettyTopic(m))}</strong>
+                <span class="muted-inline">(${d.n})</span>
+              </div>
+              <span class="mono">${acc}% &middot; ${mb}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    const recentWrap = document.getElementById('recentHistoryList');
+    if (!state.history.length) {
+      recentWrap.innerHTML = '<p class="helper-note">Your recent bets will appear here.</p>';
+    } else {
+      recentWrap.innerHTML = state.history
+        .slice(-7)
+        .reverse()
+        .map(
+          (r) => `
+          <div class="table-row">
+            <div style="max-width:66%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHTML(r.prompt)}">
+              <span style="color:${r.correct ? 'var(--green)' : 'var(--red)'};margin-right:0.3rem">${r.correct ? '●' : '○'}</span>
+              ${escapeHTML(r.prompt)}
+            </div>
+            <span class="mono">${Math.round(r.confidence * 100)}% &rarr; ${r.brier.toFixed(2)}</span>
+          </div>
+        `
+        )
+        .join('');
+    }
+  }
+
+  function renderCalibrationSVG(curve) {
+    const wrap = document.getElementById('calibrationChartWrap');
+    const W = 480;
+    const H = 300;
+    const padL = 44;
+    const padR = 22;
+    const padT = 20;
+    const padB = 40;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const xOf = (p) => padL + ((p - 0.5) / 0.5) * plotW;
+    const yOf = (hit) => padT + (1 - hit) * plotH;
+
+    let grid = '';
+    [0, 0.25, 0.5, 0.75, 1.0].forEach((yVal) => {
+      const y = yOf(yVal);
+      grid += `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-width="1" />
+        <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" font-family="var(--font-mono)">${Math.round(yVal * 100)}%</text>
+      `;
+    });
+
+    [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach((xVal) => {
+      const x = xOf(xVal);
+      grid += `
+        <line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="var(--border)" stroke-width="1" />
+        <text x="${x}" y="${H - padB + 18}" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-family="var(--font-mono)">${Math.round(xVal * 100)}%</text>
+      `;
+    });
+
+    const diagonal = `
+      <line x1="${xOf(0.5)}" y1="${yOf(0.5)}" x2="${xOf(1.0)}" y2="${yOf(1.0)}"
+            stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4" />
+    `;
+
+    const populated = curve.filter((row) => row.n > 0 && row.actual !== null);
+    let pathD = '';
+    let points = '';
+
+    populated.forEach((row, idx) => {
+      const cx = xOf(Math.max(0.5, Math.min(1.0, row.stated)));
+      const cy = yOf(row.actual);
+      pathD += `${idx === 0 ? 'M' : 'L'} ${cx.toFixed(1)} ${cy.toFixed(1)} `;
+      points += `
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2" />
+        <text x="${cx.toFixed(1)}" y="${(cy - 9).toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="10" font-family="var(--font-mono)">
+          ${Math.round(row.actual * 100)}% (${row.n})
+        </text>
+      `;
+    });
+
+    const lineOrEmpty =
+      populated.length === 0
+        ? `<text x="${padL + plotW / 2}" y="${padT + plotH / 2}" text-anchor="middle" fill="var(--muted)" font-size="12">Answer a few questions to plot your curve</text>`
+        : `<path d="${pathD}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Calibration curve">
+        ${grid}
+        ${diagonal}
+        ${lineOrEmpty}
+        ${points}
+        <text x="${padL + plotW / 2}" y="${H - 5}" text-anchor="middle" fill="var(--muted)" font-size="10.5">Stated confidence</text>
+      </svg>
+    `;
+  }
+
+  // -------------------- FORECASTS VIEW --------------------
+  function renderForecastsView() {
+    const wrap = document.getElementById('pendingForecastsList');
+    if (!state.forecasts.length) {
+      wrap.innerHTML = `<p class="helper-note">No open forecasts yet. Choose <strong>+ New forecast</strong> to record a prediction.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = state.forecasts
+      .map(
+        (item) => `
+        <div class="forecast-row" data-id="${escapeHTML(item.id)}">
+          <div class="forecast-body">
+            <div style="font-weight:500;margin-bottom:0.2rem">${escapeHTML(item.prompt)}</div>
+            <div class="helper-note mono">
+              Called <strong>${item.prediction ? 'Yes' : 'No'} (${Math.round(item.confidence * 100)}%)</strong> &middot; Due ${escapeHTML(item.resolve_by)}
+            </div>
+          </div>
+          <div class="forecast-btns">
+            <button type="button" class="btn btn-green btn-sm" data-outcome="true">Happened</button>
+            <button type="button" class="btn btn-red btn-sm" data-outcome="false">Didn't</button>
+            <button type="button" class="btn btn-outline btn-sm" data-delete="true" aria-label="Delete">&times;</button>
+          </div>
+        </div>
+      `
+      )
+      .join('');
+
+    wrap.querySelectorAll('.forecast-row').forEach((row) => {
+      const id = row.dataset.id;
+      row.querySelectorAll('[data-outcome]').forEach((btn) => {
+        btn.addEventListener('click', () => resolvePendingForecast(id, btn.dataset.outcome === 'true'));
+      });
+      const delBtn = row.querySelector('[data-delete]');
+      if (delBtn) {
+        delBtn.addEventListener('click', () => {
+          state.forecasts = state.forecasts.filter((f) => f.id !== id);
+          saveJSON(STORAGE_KEYS.FORECASTS, state.forecasts);
+          updateGlobalBadges();
+          renderForecastsView();
+        });
+      }
+    });
+  }
+
+  async function resolvePendingForecast(id, happened) {
+    const idx = state.forecasts.findIndex((f) => f.id === id);
+    if (idx === -1) return;
+    const item = state.forecasts[idx];
+
+    try {
+      const res = await apiFetch('/api/resolve', {
+        method: 'POST',
+        body: JSON.stringify({
+          prediction: item.prediction,
+          confidence: item.confidence,
+          happened,
+        }),
+      });
+
+      state.history.push({
+        qid: item.qid || 'forecast',
+        prompt: item.prompt,
+        module: 'forecasting',
+        confidence: item.confidence,
+        correct: res.correct,
+        brier: res.brier,
+        ts: Date.now(),
+      });
+      saveJSON(STORAGE_KEYS.HISTORY, state.history);
+
+      state.forecasts.splice(idx, 1);
+      saveJSON(STORAGE_KEYS.FORECASTS, state.forecasts);
+
+      updateGlobalBadges();
+      renderForecastsView();
+      showToast(`Scored ${res.brier.toFixed(3)} Brier`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  // -------------------- Deep Links & Keyboard --------------------
+  async function checkUrlParams() {
+    const params = new URLSearchParams(window.location.search);
+    const challengeCode = params.get('challenge');
+    const resultToken = params.get('result');
+
+    if (challengeCode) {
+      state.challenge.code = challengeCode.toUpperCase();
+      if (params.get('module')) state.challenge.module = params.get('module');
+      if (params.get('rounds')) state.challenge.rounds = Number(params.get('rounds')) || 5;
+
+      switchView('team');
+      document.querySelectorAll('.switch-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.teammode === 'challenge');
+      });
+      document.getElementById('teamHuddleContainer').classList.add('hidden');
+      document.getElementById('teamChallengeContainer').classList.remove('hidden');
+
+      syncChallengeShareUI();
+      await refreshChallengeRoom();
+
+      if (resultToken) {
+        await importScoreToken(resultToken);
+      }
+    }
+  }
+
+  function initShortcutsAndModals() {
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById('brandHomeBtn').addEventListener('click', () => switchView('solo'));
+
+    document.getElementById('jumpToForecastModuleBtn').addEventListener('click', () => {
+      switchView('solo');
+      document.querySelectorAll('.topic-pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.module === 'forecasting');
+      });
+      state.solo.module = 'forecasting';
+      loadSoloQuestion();
+    });
+
+    document.getElementById('resetStatsBtn').addEventListener('click', () => {
+      if (window.confirm('Clear your saved calibration history in this browser?')) {
+        state.history = [];
+        saveJSON(STORAGE_KEYS.HISTORY, state.history);
+        updateGlobalBadges();
+        renderStatsView();
+        showToast('History cleared');
+      }
+    });
+
+    const modal = document.getElementById('helpModal');
+    document.getElementById('howItWorksBtn').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('closeHelpModalBtn').addEventListener('click', () => modal.classList.add('hidden'));
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.add('hidden');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') modal.classList.add('hidden');
+      const tag = (e.target && e.target.tagName) || '';
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if (state.activeView === 'solo' && modal.classList.contains('hidden')) {
+        if (!typing && ['1', '2', '3', '4'].includes(e.key) && !state.solo.resolved) {
+          const btn = document.querySelector(`#soloAnswerZone .choice-btn[data-choice="${e.key}"]`);
+          if (btn) btn.click();
+        } else if (e.key === 'Enter') {
+          if (state.solo.resolved) {
+            e.preventDefault();
+            loadSoloQuestion();
+          } else if (state.solo.selectedAnswer !== null) {
+            e.preventDefault();
+            submitSoloBet();
+          }
+        }
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
+    initShortcutsAndModals();
+    updateGlobalBadges();
+    initSoloMode();
+    initTeamMode();
+    checkUrlParams();
+  });
+})();
